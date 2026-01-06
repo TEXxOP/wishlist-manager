@@ -4,3 +4,6 @@ export { ProductDetailScreen } from './ProductDetailScreen';
 export { AlertsScreen } from './AlertsScreen';
 export { ExploreScreen } from './ExploreScreen';
 export { SettingsScreen } from './SettingsScreen';
+export { LoginScreen } from './LoginScreen';
+export { SignupScreen } from './SignupScreen';
+export { OnboardingScreen } from './OnboardingScreen';

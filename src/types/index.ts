@@ -67,6 +67,9 @@ export interface PriceAnalysis {
 
 // Navigation types
 export type RootStackParamList = {
+    Onboarding: undefined;
+    Login: undefined;
+    Signup: undefined;
     Main: undefined;
     ProductDetail: { productId: string };
     AddProduct: undefined;

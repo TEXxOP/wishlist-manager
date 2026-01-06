@@ -70,39 +70,82 @@ const scrapeAmazon = async (url: string, retries = 2): Promise<ScrapedProduct> =
         // Extract price - Amazon has multiple price formats
         let currentPrice = 0;
         const priceSelectors = [
+            '.priceToPay .a-price-whole',
+            '#corePrice_feature_div .a-price-whole',
+            '#apex_offerDisplay_desktop .a-price-whole',
             '.a-price-whole',
             '#priceblock_ourprice',
             '#priceblock_dealprice',
             '.a-price .a-offscreen',
-            '#corePrice_feature_div .a-price-whole',
-            '.priceToPay .a-price-whole',
-            '#apex_offerDisplay_desktop .a-price-whole',
+        ];
+
+        // Patterns that indicate per-unit pricing (should be skipped)
+        const perUnitPatterns = [
+            /\//,           // Contains "/" like "₹272/100ml"
+            /\bper\b/i,     // Contains "per"
+            /\bml\b/i,      // Contains "ml" 
+            /\bgm?\b/i,     // Contains "g" or "gm"
+            /\bkg\b/i,      // Contains "kg"
+            /\bl\b/i,       // Contains "L" (litre)
+            /\bunit\b/i,    // Contains "unit"
+            /\beach\b/i,    // Contains "each"
+            /\bcount\b/i,   // Contains "count"
+            /\bpc\b/i,      // Contains "pc" (piece)
         ];
 
         for (const selector of priceSelectors) {
-            const priceText = $(selector).first().text().replace(/[₹,\s.]/g, '');
-            const parsed = parseFloat(priceText);
-            if (!isNaN(parsed) && parsed > 0) {
-                currentPrice = parsed;
+            const rawPriceText = $(selector).first().text().trim();
+
+            // Skip if matches any per-unit pattern
+            const isPerUnitPrice = perUnitPatterns.some(pattern => pattern.test(rawPriceText));
+            if (isPerUnitPrice) continue;
+
+            // Extract numeric value
+            const priceText = rawPriceText.replace(/[₹,\s]/g, '');
+            // Remove trailing dots but keep decimal point
+            const cleanPrice = priceText.replace(/\.+$/, '');
+            const parsed = parseFloat(cleanPrice);
+
+            // Validate: must be reasonable (not a tiny decimal like 272.67 which might be per-unit)
+            // Most product prices are > 50 and whole numbers
+            if (!isNaN(parsed) && parsed > 0 && parsed >= 10) {
+                currentPrice = Math.round(parsed); // Round to avoid decimal issues
                 break;
             }
         }
 
-        // Extract original price (MRP)
+        // Extract original price (MRP) - with strict validation and per-unit filtering
         let originalPrice: number | undefined;
         const mrpSelectors = [
             '.a-price.a-text-price .a-offscreen',
             '.basisPrice .a-price .a-offscreen',
             '#listPrice .a-offscreen',
+            '.a-text-strike .a-offscreen',
         ];
         for (const selector of mrpSelectors) {
-            const mrpText = $(selector).first().text().replace(/[₹,\s.]/g, '');
-            const parsedMrp = parseFloat(mrpText);
-            if (!isNaN(parsedMrp) && parsedMrp > currentPrice) {
+            const rawMrpText = $(selector).first().text().trim();
+            // Skip empty text or per-unit prices
+            if (!rawMrpText) continue;
+            const isPerUnitMrp = perUnitPatterns.some(pattern => pattern.test(rawMrpText));
+            if (isPerUnitMrp) continue;
+
+            const mrpText = rawMrpText.replace(/[₹,\s]/g, '');
+            const cleanMrp = mrpText.replace(/\.+$/, '');
+            const parsedMrp = Math.round(parseFloat(cleanMrp));
+
+            // Validate: MRP should be greater than current but not more than 3x (realistic discount)
+            // Also check it's a reasonable number (> 10 to avoid parsing errors)
+            if (!isNaN(parsedMrp) &&
+                parsedMrp > currentPrice &&
+                parsedMrp < currentPrice * 3 &&
+                parsedMrp > 10) {
                 originalPrice = parsedMrp;
                 break;
             }
         }
+
+        // If no valid MRP found, don't set originalPrice
+        // This is better than having wrong data
 
         // Extract image
         const imageUrl = $('#landingImage').attr('src') ||

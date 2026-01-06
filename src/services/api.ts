@@ -201,4 +201,73 @@ export const alertsApi = {
     },
 };
 
+/**
+ * Auth API
+ */
+export interface AuthUser {
+    id: string;
+    email: string;
+    name: string;
+}
+
+export interface AuthResponse {
+    user: AuthUser;
+    token: string;
+}
+
+export const authApi = {
+    /**
+     * Register a new user
+     */
+    register: async (email: string, password: string, name: string): Promise<AuthResponse> => {
+        const response = await api.post<ApiResponse<AuthResponse>>('/api/auth/register', {
+            email,
+            password,
+            name,
+        });
+        if (!response.data.success) {
+            throw new Error(response.data.error || 'Registration failed');
+        }
+        return response.data.data!;
+    },
+
+    /**
+     * Login user
+     */
+    login: async (email: string, password: string): Promise<AuthResponse> => {
+        const response = await api.post<ApiResponse<AuthResponse>>('/api/auth/login', {
+            email,
+            password,
+        });
+        if (!response.data.success) {
+            throw new Error(response.data.error || 'Login failed');
+        }
+        return response.data.data!;
+    },
+
+    /**
+     * Get current user
+     */
+    getMe: async (token: string): Promise<AuthUser> => {
+        const response = await api.get<ApiResponse<AuthUser>>('/api/auth/me', {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.data.success) {
+            throw new Error(response.data.error || 'Failed to get user');
+        }
+        return response.data.data!;
+    },
+};
+
+/**
+ * Set auth token for all requests
+ */
+export const setAuthToken = (token: string | null) => {
+    if (token) {
+        api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    } else {
+        delete api.defaults.headers.common['Authorization'];
+    }
+};
+
 export default api;

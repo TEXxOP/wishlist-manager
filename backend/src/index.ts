@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { connectDB } from './config/database';
-import { productRoutes, notificationRoutes, alertRoutes } from './routes';
+import { productRoutes, notificationRoutes, alertRoutes, authRoutes } from './routes';
 
 // Load environment variables
 dotenv.config();
@@ -33,6 +33,7 @@ app.get('/health', (req, res) => {
 app.use('/api/products', productRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/alerts', alertRoutes);
+app.use('/api/auth', authRoutes);
 
 // 404 handler
 app.use((req, res) => {

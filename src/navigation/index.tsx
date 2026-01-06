@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -12,8 +12,12 @@ import {
     AlertsScreen,
     ExploreScreen,
     SettingsScreen,
+    LoginScreen,
+    SignupScreen,
+    OnboardingScreen,
 } from '../screens';
 import { useUnreadCount } from '../store/alertsStore';
+import { useAuthStore, useIsAuthenticated } from '../store/authStore';
 import { colors } from '../theme/colors';
 import { fonts, fontSizes } from '../theme/typography';
 import { RootStackParamList, MainTabParamList } from '../types';
@@ -125,15 +129,37 @@ const MainTabs = () => {
 
 // Root navigation
 export const Navigation = () => {
-    return (
-        <NavigationContainer theme={DarkTheme}>
-            <Stack.Navigator
-                screenOptions={{
-                    headerShown: false,
-                    animation: 'slide_from_right',
-                    contentStyle: { backgroundColor: colors.background },
-                }}
-            >
+    const isAuthenticated = useIsAuthenticated();
+    const hasCompletedOnboarding = useAuthStore((state) => state.hasCompletedOnboarding);
+    const completeOnboarding = useAuthStore((state) => state.completeOnboarding);
+    const checkAuth = useAuthStore((state) => state.checkAuth);
+
+    useEffect(() => {
+        // Check if stored token is still valid
+        checkAuth();
+    }, []);
+
+    // Show onboarding first, then auth, then main app
+    const getInitialScreens = () => {
+        if (!hasCompletedOnboarding) {
+            return (
+                <Stack.Screen name="Onboarding">
+                    {() => <OnboardingScreen onComplete={completeOnboarding} />}
+                </Stack.Screen>
+            );
+        }
+
+        if (!isAuthenticated) {
+            return (
+                <>
+                    <Stack.Screen name="Login" component={LoginScreen} />
+                    <Stack.Screen name="Signup" component={SignupScreen} />
+                </>
+            );
+        }
+
+        return (
+            <>
                 <Stack.Screen name="Main" component={MainTabs} />
                 <Stack.Screen
                     name="ProductDetail"
@@ -150,6 +176,20 @@ export const Navigation = () => {
                         presentation: 'modal',
                     }}
                 />
+            </>
+        );
+    };
+
+    return (
+        <NavigationContainer theme={DarkTheme}>
+            <Stack.Navigator
+                screenOptions={{
+                    headerShown: false,
+                    animation: 'slide_from_right',
+                    contentStyle: { backgroundColor: colors.background },
+                }}
+            >
+                {getInitialScreens()}
             </Stack.Navigator>
         </NavigationContainer>
     );

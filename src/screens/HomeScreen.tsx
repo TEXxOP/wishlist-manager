@@ -91,9 +91,12 @@ export const HomeScreen: React.FC = () => {
         navigation.navigate('Main', { screen: 'Settings' } as any);
     };
 
+    // Calculate potential savings - based on actual price tracking
+    // Shows savings from highest tracked price vs current (real savings from tracking)
     const totalSavings = products.reduce((acc, p) => {
-        if (p.originalPrice && p.originalPrice > p.currentPrice) {
-            return acc + (p.originalPrice - p.currentPrice);
+        // Only count if current price is lower than the highest we've seen
+        if (p.highestPrice && p.highestPrice > p.currentPrice) {
+            return acc + (p.highestPrice - p.currentPrice);
         }
         return acc;
     }, 0);
