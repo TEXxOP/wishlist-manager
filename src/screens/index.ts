@@ -7,3 +7,4 @@ export { SettingsScreen } from './SettingsScreen';
 export { LoginScreen } from './LoginScreen';
 export { SignupScreen } from './SignupScreen';
 export { OnboardingScreen } from './OnboardingScreen';
+export { PrivacyPolicyScreen } from './PrivacyPolicyScreen';

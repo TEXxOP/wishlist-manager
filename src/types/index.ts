@@ -73,6 +73,7 @@ export type RootStackParamList = {
     Main: undefined;
     ProductDetail: { productId: string };
     AddProduct: undefined;
+    PrivacyPolicy: undefined;
 };
 
 export type MainTabParamList = {

@@ -15,6 +15,7 @@ import {
     LoginScreen,
     SignupScreen,
     OnboardingScreen,
+    PrivacyPolicyScreen,
 } from '../screens';
 import { useUnreadCount } from '../store/alertsStore';
 import { useAuthStore, useIsAuthenticated } from '../store/authStore';
@@ -174,6 +175,14 @@ export const Navigation = () => {
                     options={{
                         animation: 'slide_from_bottom',
                         presentation: 'modal',
+                    }}
+                />
+                <Stack.Screen
+                    name="PrivacyPolicy"
+                    component={PrivacyPolicyScreen}
+                    options={{
+                        animation: 'slide_from_right',
+                        headerShown: false,
                     }}
                 />
             </>

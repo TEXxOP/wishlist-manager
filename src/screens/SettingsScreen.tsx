@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useNavigation } from '@react-navigation/native';
 import { useSettingsStore } from '../store/settingsStore';
 import { Card } from '../components/ui/Card';
 import { colors } from '../theme/colors';
@@ -79,6 +80,7 @@ const SettingRow: React.FC<SettingRowProps> = ({
 };
 
 export const SettingsScreen: React.FC = () => {
+    const navigation = useNavigation();
     const { settings, updateNotificationSetting } = useSettingsStore();
     const fadeAnim = useRef(new Animated.Value(0)).current;
 
@@ -242,7 +244,7 @@ export const SettingsScreen: React.FC = () => {
                             icon="document-text"
                             iconColor={colors.textSecondary}
                             title="Privacy Policy"
-                            onPress={() => { }}
+                            onPress={() => (navigation as any).navigate('PrivacyPolicy')}
                             showArrow
                         />
                         <View style={styles.divider} />
