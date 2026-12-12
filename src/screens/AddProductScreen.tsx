@@ -22,7 +22,7 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { StoreBadge } from '../components/ui/Badge';
 import { useProductsStore } from '../store/productsStore';
-import { productsApi } from '../services/api';
+import { productsApi, isNetworkError } from '../services/api';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
 import { fonts, fontSizes } from '../theme/typography';
@@ -37,6 +37,7 @@ interface ProductPreview {
     currentPrice: number;
     store: Store;
     url: string;
+    isOfflinePreview?: boolean;
 }
 
 export const AddProductScreen: React.FC = () => {
@@ -70,6 +71,36 @@ export const AddProductScreen: React.FC = () => {
         return null;
     };
 
+    const buildOfflinePreview = (inputUrl: string, store: Store): ProductPreview => {
+        let parsedTitle = `${store.charAt(0).toUpperCase() + store.slice(1)} Product`;
+        try {
+            const segments = inputUrl.split('?')[0].split('#')[0].split('/').filter(Boolean);
+            const slug = segments.find(
+                (seg) =>
+                    seg.length > 5 &&
+                    !['dp', 'gp', 'product', 'p', 'buy', 'www.amazon.in', 'www.flipkart.com', 'www.myntra.com', 'amazon.in', 'flipkart.com', 'myntra.com'].includes(seg.toLowerCase()) &&
+                    !/^[A-Z0-9]{10}$/.test(seg)
+            );
+            if (slug) {
+                parsedTitle = decodeURIComponent(slug)
+                    .replace(/[-_]+/g, ' ')
+                    .replace(/\b\w/g, (c) => c.toUpperCase())
+                    .slice(0, 72);
+            }
+        } catch {
+            // Keep store default title
+        }
+
+        return {
+            name: parsedTitle,
+            imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop',
+            currentPrice: 2499,
+            store,
+            url: inputUrl,
+            isOfflinePreview: true,
+        };
+    };
+
     const handleFetchProduct = async () => {
         if (!url.trim()) {
             setError('Please enter a product URL');
@@ -92,8 +123,15 @@ export const AddProductScreen: React.FC = () => {
             setTargetPrice(Math.round(previewData.currentPrice * 0.9));
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch (err: any) {
-            setError(err.message || 'Failed to fetch product. Please check the URL.');
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            if (isNetworkError(err)) {
+                const offlinePreview = buildOfflinePreview(url.trim(), store);
+                setPreview(offlinePreview);
+                setTargetPrice(Math.round(offlinePreview.currentPrice * 0.9));
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            } else {
+                setError(err.message || 'Failed to fetch product. Please check the URL.');
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            }
         } finally {
             setIsLoading(false);
         }
@@ -108,7 +146,18 @@ export const AddProductScreen: React.FC = () => {
         try {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             const finalTargetPrice = alertOnAnyDrop ? undefined : targetPrice;
-            await addProduct(url, finalTargetPrice);
+            await addProduct(
+                url,
+                finalTargetPrice,
+                preview
+                    ? {
+                        name: preview.name,
+                        imageUrl: preview.imageUrl,
+                        currentPrice: preview.currentPrice,
+                        store: preview.store,
+                    }
+                    : undefined
+            );
 
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             navigation.goBack();
@@ -201,6 +250,11 @@ export const AddProductScreen: React.FC = () => {
                                     <Text style={styles.previewPrice}>
                                         {formatPrice(preview.currentPrice)}
                                     </Text>
+                                    {preview.isOfflinePreview && (
+                                        <Text style={styles.offlinePreviewHint}>
+                                            Offline mode — saved locally (connect backend in Settings for live scraping)
+                                        </Text>
+                                    )}
                                 </View>
                             </Card>
                         </Animated.View>
@@ -373,6 +427,11 @@ const styles = StyleSheet.create({
         fontFamily: fonts.price,
         fontSize: fontSizes.xl,
         color: colors.textPrimary,
+    },
+    offlinePreviewHint: {
+        fontFamily: fonts.regular,
+        fontSize: fontSizes.xs,
+        color: colors.secondary,
     },
     settingsCard: {
         padding: spacing[4],

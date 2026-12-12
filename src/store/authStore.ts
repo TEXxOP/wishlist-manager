@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { authApi, setAuthToken, AuthUser } from '../services/api';
+import { authApi, setAuthToken, setAuthUserId, isNetworkError, AuthUser } from '../services/api';
 
 interface AuthState {
     user: AuthUser | null;
@@ -36,10 +36,14 @@ export const useAuthStore = create<AuthState>()(
                 try {
                     const { user, token } = await authApi.login(email, password);
                     setAuthToken(token);
+                    setAuthUserId(user.id);
                     set({ user, token, isLoading: false, isGuest: false });
                     return true;
                 } catch (error: any) {
-                    set({ error: error.message, isLoading: false });
+                    const message = isNetworkError(error)
+                        ? 'Server unreachable. Continue as Guest or set your server URL in Settings.'
+                        : error.message;
+                    set({ error: message, isLoading: false });
                     return false;
                 }
             },
@@ -49,20 +53,26 @@ export const useAuthStore = create<AuthState>()(
                 try {
                     const { user, token } = await authApi.register(email, password, name);
                     setAuthToken(token);
+                    setAuthUserId(user.id);
                     set({ user, token, isLoading: false, isGuest: false });
                     return true;
                 } catch (error: any) {
-                    set({ error: error.message, isLoading: false });
+                    const message = isNetworkError(error)
+                        ? 'Server unreachable. Continue as Guest or set your server URL in Settings.'
+                        : error.message;
+                    set({ error: message, isLoading: false });
                     return false;
                 }
             },
 
             logout: () => {
                 setAuthToken(null);
+                setAuthUserId(null);
                 set({ user: null, token: null, isGuest: false });
             },
 
             continueAsGuest: () => {
+                setAuthUserId(null);
                 set({ isGuest: true, user: null, token: null });
             },
 
@@ -71,17 +81,22 @@ export const useAuthStore = create<AuthState>()(
             },
 
             checkAuth: async () => {
-                const { token } = get();
-                if (!token) return;
+                const { token, user: storedUser } = get();
+                if (!token) {
+                    setAuthUserId(storedUser?.id || null);
+                    return;
+                }
 
                 try {
                     const user = await authApi.getMe(token);
                     setAuthToken(token);
+                    setAuthUserId(user.id);
                     set({ user });
                 } catch {
                     // Token expired or invalid
                     set({ user: null, token: null });
                     setAuthToken(null);
+                    setAuthUserId(null);
                 }
             },
 

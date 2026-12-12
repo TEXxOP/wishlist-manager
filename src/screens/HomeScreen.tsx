@@ -41,7 +41,7 @@ const filterChips: { key: FilterOption; label: string }[] = [
 
 export const HomeScreen: React.FC = () => {
     const navigation = useNavigation<NavigationProp>();
-    const { products, error, fetchProducts, removeProduct, clearError } = useProductsStore();
+    const { products, isOfflineMode, error, fetchProducts, removeProduct, clearError } = useProductsStore();
     const user = useAuthStore((state) => state.user);
 
     const [searchQuery, setSearchQuery] = useState('');
@@ -269,7 +269,19 @@ export const HomeScreen: React.FC = () => {
                     <Text style={styles.sectionTitle}>
                         {activeFilter === 'all' ? 'Tracked Collection' : `${filterChips.find((c) => c.key === activeFilter)?.label}`}
                     </Text>
-                    <Text style={styles.countMeta}>{filteredProducts.length} ITEMS</Text>
+                    <View style={styles.sectionMetaGroup}>
+                        {isOfflineMode && (
+                            <TouchableOpacity
+                                onPress={handleProfilePress}
+                                style={styles.offlinePill}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.offlineDot} />
+                                <Text style={styles.offlineText}>LOCAL DEMO</Text>
+                            </TouchableOpacity>
+                        )}
+                        <Text style={styles.countMeta}>{filteredProducts.length} ITEMS</Text>
+                    </View>
                 </View>
 
                 {/* Error display */}
@@ -536,6 +548,34 @@ const styles = StyleSheet.create({
         fontFamily: fonts.display,
         fontSize: fontSizes.xl,
         color: colors.textPrimary,
+    },
+    sectionMetaGroup: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing[2],
+    },
+    offlinePill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: colors.secondaryMuted,
+        borderWidth: 1,
+        borderColor: 'rgba(232, 155, 60, 0.35)',
+        paddingHorizontal: spacing[2],
+        paddingVertical: 3,
+        borderRadius: borderRadius.full,
+    },
+    offlineDot: {
+        width: 5,
+        height: 5,
+        borderRadius: 2.5,
+        backgroundColor: colors.secondary,
+    },
+    offlineText: {
+        fontFamily: fonts.mono,
+        fontSize: 9,
+        color: colors.secondary,
+        letterSpacing: 0.6,
     },
     countMeta: {
         fontFamily: fonts.mono,

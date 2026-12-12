@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import {
     View,
     Text,
@@ -16,8 +16,19 @@ import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import { useSettingsStore } from '../store/settingsStore';
 import { useAuthStore } from '../store/authStore';
+import { useProductsStore } from '../store/productsStore';
+import { useAlertsStore } from '../store/alertsStore';
+import {
+    initApiBaseUrl,
+    getApiBaseUrl,
+    setApiBaseUrl,
+    resetApiBaseUrl,
+    checkBackendHealth,
+} from '../services/api';
 import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { Card } from '../components/ui/Card';
+import { Input } from '../components/ui/Input';
+import { Button } from '../components/ui/Button';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
 import { fonts, fontSizes } from '../theme/typography';
@@ -84,15 +95,53 @@ export const SettingsScreen: React.FC = () => {
     const navigation = useNavigation();
     const { settings, updateNotificationSetting } = useSettingsStore();
     const { user, logout } = useAuthStore();
+    const { isOfflineMode, fetchProducts } = useProductsStore();
+    const { fetchAlerts } = useAlertsStore();
     const fadeAnim = useRef(new Animated.Value(0)).current;
 
+    const [serverUrl, setServerUrl] = useState(getApiBaseUrl());
+    const [isTestingServer, setIsTestingServer] = useState(false);
+    const [serverStatus, setServerStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
     useEffect(() => {
+        initApiBaseUrl().then((url) => setServerUrl(url));
         Animated.timing(fadeAnim, {
             toValue: 1,
             duration: 400,
             useNativeDriver: true,
         }).start();
     }, []);
+
+    const handleSaveAndTestServer = async () => {
+        setIsTestingServer(true);
+        setServerStatus(null);
+        try {
+            const savedUrl = await setApiBaseUrl(serverUrl);
+            setServerUrl(savedUrl);
+            const healthy = await checkBackendHealth(savedUrl);
+            if (healthy) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                setServerStatus({ type: 'success', message: 'Connected to backend server' });
+                await Promise.all([fetchProducts(), fetchAlerts()]);
+            } else {
+                setServerStatus({ type: 'error', message: 'Server responded, but /health check failed' });
+            }
+        } catch {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            setServerStatus({
+                type: 'error',
+                message: 'Could not reach server — staying in Local Demo Mode',
+            });
+        } finally {
+            setIsTestingServer(false);
+        }
+    };
+
+    const handleResetServer = async () => {
+        const defaultUrl = await resetApiBaseUrl();
+        setServerUrl(defaultUrl);
+        setServerStatus(null);
+    };
 
     const handleRateApp = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -126,6 +175,7 @@ export const SettingsScreen: React.FC = () => {
                 style={styles.scrollView}
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
             >
                 {/* Account Dossier */}
                 <Animated.View style={{ opacity: fadeAnim }}>
@@ -152,6 +202,67 @@ export const SettingsScreen: React.FC = () => {
                                 {user ? 'Sign Out' : 'Sign In'}
                             </Text>
                         </TouchableOpacity>
+                    </Card>
+                </Animated.View>
+
+                {/* Server Connection */}
+                <Animated.View style={{ opacity: fadeAnim }}>
+                    <View style={styles.sectionHeaderRow}>
+                        <Text style={styles.sectionTitle}>BACKEND CONNECTION</Text>
+                        <View
+                            style={[
+                                styles.statusBadge,
+                                isOfflineMode ? styles.statusOffline : styles.statusOnline,
+                            ]}
+                        >
+                            <Text
+                                style={[
+                                    styles.statusBadgeText,
+                                    { color: isOfflineMode ? colors.secondary : colors.success },
+                                ]}
+                            >
+                                {isOfflineMode ? 'LOCAL DEMO' : 'CONNECTED'}
+                            </Text>
+                        </View>
+                    </View>
+                    <Card style={styles.serverCard} variant="editorial">
+                        <Input
+                            label="API Base URL"
+                            placeholder="https://your-backend.onrender.com or http://192.168.1.6:3001"
+                            value={serverUrl}
+                            onChangeText={(text) => {
+                                setServerUrl(text);
+                                setServerStatus(null);
+                            }}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            containerStyle={styles.serverInput}
+                        />
+                        {serverStatus && (
+                            <Text
+                                style={[
+                                    styles.serverStatusText,
+                                    { color: serverStatus.type === 'success' ? colors.success : colors.secondary },
+                                ]}
+                            >
+                                {serverStatus.message}
+                            </Text>
+                        )}
+                        <View style={styles.serverActions}>
+                            <Button
+                                title={isTestingServer ? 'Connecting...' : 'Test & Connect'}
+                                size="sm"
+                                loading={isTestingServer}
+                                onPress={handleSaveAndTestServer}
+                                style={styles.serverSaveBtn}
+                            />
+                            <Button
+                                title="Reset"
+                                size="sm"
+                                variant="outline"
+                                onPress={handleResetServer}
+                            />
+                        </View>
                     </Card>
                 </Animated.View>
 
@@ -374,12 +485,53 @@ const styles = StyleSheet.create({
         fontSize: fontSizes.xs,
         color: colors.textSecondary,
     },
+    sectionHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: spacing[2],
+    },
     sectionTitle: {
         fontFamily: fonts.mono,
         fontSize: 10,
         color: colors.textMuted,
         letterSpacing: 1.2,
         marginBottom: spacing[2],
+    },
+    statusBadge: {
+        paddingHorizontal: spacing[2],
+        paddingVertical: 2,
+        borderRadius: borderRadius.full,
+        marginBottom: spacing[2],
+    },
+    statusOffline: {
+        backgroundColor: colors.secondaryMuted,
+    },
+    statusOnline: {
+        backgroundColor: colors.successMuted,
+    },
+    statusBadgeText: {
+        fontFamily: fonts.mono,
+        fontSize: 9,
+        letterSpacing: 0.7,
+    },
+    serverCard: {
+        padding: spacing[4],
+        gap: spacing[3],
+    },
+    serverInput: {
+        marginBottom: 0,
+    },
+    serverStatusText: {
+        fontFamily: fonts.regular,
+        fontSize: fontSizes.xs,
+    },
+    serverActions: {
+        flexDirection: 'row',
+        gap: spacing[2],
+    },
+    serverSaveBtn: {
+        flex: 1,
     },
     settingsCard: {
         padding: 0,
