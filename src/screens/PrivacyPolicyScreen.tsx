@@ -1,9 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
 import { fonts, fontSizes } from '../theme/typography';
@@ -13,25 +13,24 @@ export const PrivacyPolicyScreen = () => {
 
     return (
         <View style={styles.container}>
-            <LinearGradient
-                colors={[colors.background, colors.surface, colors.background]}
-                style={StyleSheet.absoluteFill}
-            />
+            <StatusBar barStyle="light-content" />
+            <AmbientBackdrop />
 
             <SafeAreaView style={styles.safeArea}>
                 <View style={styles.header}>
                     <TouchableOpacity
                         style={styles.backButton}
                         onPress={() => navigation.goBack()}
+                        activeOpacity={0.8}
                     >
-                        <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+                        <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
                     </TouchableOpacity>
                     <Text style={styles.headerTitle}>Privacy Policy</Text>
                     <View style={styles.placeholder} />
                 </View>
 
-                <ScrollView contentContainerStyle={styles.content}>
-                    <Text style={styles.lastUpdated}>Last updated: January 6, 2026</Text>
+                <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+                    <Text style={styles.lastUpdated}>LAST UPDATED · JANUARY 6, 2026</Text>
 
                     <Section title="1. Introduction">
                         Welcome to PriceTracker ("we," "our," or "us"). We are committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, and share your information when you use our mobile application.
@@ -110,21 +109,26 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: spacing[4],
-        paddingVertical: spacing[4],
+        paddingVertical: spacing[3],
         borderBottomWidth: 1,
-        borderBottomColor: colors.surface,
+        borderBottomColor: colors.border,
     },
     backButton: {
-        padding: spacing[2],
-        borderRadius: borderRadius.full,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.borderLight,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     placeholder: {
         width: 40,
     },
     headerTitle: {
         fontSize: fontSizes.xl,
-        fontFamily: fonts.bold,
+        fontFamily: fonts.displayBold,
         color: colors.textPrimary,
     },
     content: {
@@ -132,19 +136,25 @@ const styles = StyleSheet.create({
         paddingBottom: spacing[12],
     },
     lastUpdated: {
-        fontSize: fontSizes.sm,
-        color: colors.textMuted,
-        fontFamily: fonts.medium,
+        fontSize: fontSizes.xs,
+        color: colors.primary,
+        fontFamily: fonts.mono,
+        letterSpacing: 1,
         marginBottom: spacing[6],
     },
     section: {
-        marginBottom: spacing[8],
+        marginBottom: spacing[6],
+        backgroundColor: colors.surface,
+        padding: spacing[4],
+        borderRadius: borderRadius.xl,
+        borderWidth: 1,
+        borderColor: colors.border,
     },
     sectionTitle: {
         fontSize: fontSizes.lg,
-        fontFamily: fonts.semiBold,
-        color: colors.primary,
-        marginBottom: spacing[3],
+        fontFamily: fonts.display,
+        color: colors.textPrimary,
+        marginBottom: spacing[2],
     },
     sectionText: {
         fontSize: fontSizes.md,
@@ -153,12 +163,12 @@ const styles = StyleSheet.create({
         lineHeight: 24,
     },
     footer: {
-        marginTop: spacing[8],
+        marginTop: spacing[4],
         alignItems: 'center',
     },
     footerText: {
-        fontSize: fontSizes.sm,
+        fontSize: fontSizes.xs,
         color: colors.textMuted,
-        fontFamily: fonts.regular,
+        fontFamily: fonts.mono,
     },
 });

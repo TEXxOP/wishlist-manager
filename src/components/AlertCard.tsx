@@ -56,7 +56,6 @@ export const AlertCard: React.FC<AlertCardProps> = ({
     alert,
     onPress,
     onDismiss,
-    index = 0,
 }) => {
     const scaleAnim = useRef(new Animated.Value(1)).current;
     const config = alertTypeConfig[alert.type];
@@ -95,18 +94,15 @@ export const AlertCard: React.FC<AlertCardProps> = ({
                 onPress={handlePress}
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
-                style={styles.container}
+                style={[styles.container, !alert.isRead && styles.containerUnread]}
                 activeOpacity={1}
             >
-                {/* Unread indicator */}
                 {!alert.isRead && <View style={styles.unreadIndicator} />}
 
-                {/* Icon */}
                 <View style={[styles.iconContainer, { backgroundColor: config.bgColor }]}>
-                    <Ionicons name={config.icon} size={24} color={config.iconColor} />
+                    <Ionicons name={config.icon} size={22} color={config.iconColor} />
                 </View>
 
-                {/* Content */}
                 <View style={styles.content}>
                     <View style={styles.header}>
                         <Text style={styles.title} numberOfLines={1}>
@@ -121,7 +117,6 @@ export const AlertCard: React.FC<AlertCardProps> = ({
                         {alert.message}
                     </Text>
 
-                    {/* Price change row */}
                     {alert.previousPrice && alert.newPrice && (
                         <View style={styles.priceRow}>
                             <Text style={styles.oldPrice}>
@@ -129,7 +124,7 @@ export const AlertCard: React.FC<AlertCardProps> = ({
                             </Text>
                             <Ionicons
                                 name="arrow-forward"
-                                size={14}
+                                size={12}
                                 color={colors.textMuted}
                                 style={styles.arrow}
                             />
@@ -137,7 +132,7 @@ export const AlertCard: React.FC<AlertCardProps> = ({
                             {priceDiff > 0 && (
                                 <View style={styles.savingsBadge}>
                                     <Text style={styles.savingsText}>
-                                        Save {formatPrice(priceDiff)}
+                                        SAVE {formatPrice(priceDiff)}
                                     </Text>
                                 </View>
                             )}
@@ -145,7 +140,6 @@ export const AlertCard: React.FC<AlertCardProps> = ({
                     )}
                 </View>
 
-                {/* Product image */}
                 {alert.product && (
                     <Image
                         source={{ uri: alert.product.imageUrl }}
@@ -153,10 +147,13 @@ export const AlertCard: React.FC<AlertCardProps> = ({
                     />
                 )}
 
-                {/* Dismiss button */}
                 {onDismiss && (
-                    <TouchableOpacity onPress={handleDismiss} style={styles.dismissButton}>
-                        <Ionicons name="close" size={18} color={colors.textMuted} />
+                    <TouchableOpacity
+                        onPress={handleDismiss}
+                        style={styles.dismissButton}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                        <Ionicons name="close" size={16} color={colors.textMuted} />
                     </TouchableOpacity>
                 )}
             </TouchableOpacity>
@@ -176,6 +173,10 @@ const styles = StyleSheet.create({
         gap: spacing[3],
         overflow: 'hidden',
     },
+    containerUnread: {
+        borderColor: colors.borderLight,
+        backgroundColor: colors.surfaceLight,
+    },
     unreadIndicator: {
         position: 'absolute',
         left: 0,
@@ -183,12 +184,10 @@ const styles = StyleSheet.create({
         bottom: 0,
         width: 4,
         backgroundColor: colors.primary,
-        borderTopLeftRadius: borderRadius.xl,
-        borderBottomLeftRadius: borderRadius.xl,
     },
     iconContainer: {
-        width: 48,
-        height: 48,
+        width: 44,
+        height: 44,
         borderRadius: borderRadius.lg,
         alignItems: 'center',
         justifyContent: 'center',
@@ -209,8 +208,8 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     timestamp: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.xs,
+        fontFamily: fonts.mono,
+        fontSize: 10,
         color: colors.textMuted,
         marginLeft: spacing[2],
     },
@@ -228,41 +227,39 @@ const styles = StyleSheet.create({
         gap: spacing[1],
     },
     oldPrice: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: fontSizes.xs,
         color: colors.textMuted,
         textDecorationLine: 'line-through',
     },
     arrow: {
-        marginHorizontal: spacing[1],
+        marginHorizontal: 2,
     },
     newPrice: {
-        fontFamily: fonts.semiBold,
+        fontFamily: fonts.price,
         fontSize: fontSizes.sm,
         color: colors.success,
     },
     savingsBadge: {
-        backgroundColor: colors.successMuted,
+        backgroundColor: colors.primaryMuted,
         paddingHorizontal: spacing[2],
         paddingVertical: 2,
         borderRadius: borderRadius.sm,
-        marginLeft: spacing[2],
+        marginLeft: spacing[1],
     },
     savingsText: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.xs,
-        color: colors.success,
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.primary,
     },
     productImage: {
-        width: 56,
-        height: 56,
+        width: 48,
+        height: 48,
         borderRadius: borderRadius.md,
         backgroundColor: colors.surfaceLight,
     },
     dismissButton: {
-        position: 'absolute',
-        top: spacing[2],
-        right: spacing[2],
         padding: spacing[1],
+        alignSelf: 'flex-start',
     },
 });

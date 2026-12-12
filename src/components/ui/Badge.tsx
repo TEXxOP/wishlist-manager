@@ -64,9 +64,9 @@ interface StoreBadgeProps {
 
 export const StoreBadge: React.FC<StoreBadgeProps> = ({ store, size = 'sm' }) => {
     const storeConfig: Record<Store, { color: string; name: string }> = {
-        amazon: { color: colors.amazon, name: 'Amazon' },
-        flipkart: { color: colors.flipkart, name: 'Flipkart' },
-        myntra: { color: colors.myntra, name: 'Myntra' },
+        amazon: { color: colors.amazon, name: 'AMAZON' },
+        flipkart: { color: colors.flipkart, name: 'FLIPKART' },
+        myntra: { color: colors.myntra, name: 'MYNTRA' },
     };
 
     const config = storeConfig[store];
@@ -76,14 +76,18 @@ export const StoreBadge: React.FC<StoreBadgeProps> = ({ store, size = 'sm' }) =>
         <View
             style={[
                 styles.badge,
+                styles.storeBadge,
                 sizeStyles.badge,
-                { backgroundColor: `${config.color}20` },
+                {
+                    backgroundColor: 'rgba(11, 11, 10, 0.72)',
+                    borderColor: `${config.color}45`,
+                },
             ]}
         >
             <View
                 style={[styles.storeDot, { backgroundColor: config.color }]}
             />
-            <Text style={[styles.text, sizeStyles.text, { color: config.color }]}>
+            <Text style={[styles.storeText, sizeStyles.text, { color: config.color }]}>
                 {config.name}
             </Text>
         </View>
@@ -104,13 +108,13 @@ export const DiscountBadge: React.FC<DiscountBadgeProps> = ({
 
     return (
         <LinearGradient
-            colors={['#10B981', '#059669']}
+            colors={colors.gradients.primary}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={[styles.badge, sizeStyles.badge]}
         >
             <Text style={[styles.text, sizeStyles.text, styles.discountText]}>
-                {percentage}% OFF
+                -{percentage}%
             </Text>
         </LinearGradient>
     );
@@ -151,6 +155,7 @@ export const TrendBadge: React.FC<TrendBadgeProps> = ({
                     styles.text,
                     sizeStyles.text,
                     {
+                        fontFamily: fonts.mono,
                         color: isPositive
                             ? colors.success
                             : direction === 'up'
@@ -171,35 +176,44 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         borderRadius: borderRadius.full,
     },
+    storeBadge: {
+        borderWidth: 1,
+    },
     text: {
         fontFamily: fonts.semiBold,
+    },
+    storeText: {
+        fontFamily: fonts.mono,
+        letterSpacing: 0.8,
+        fontSize: 10,
     },
     iconContainer: {
         marginRight: 4,
     },
     gradientText: {
-        color: colors.textPrimary,
-    },
-    discountText: {
-        color: colors.textPrimary,
+        color: colors.textInverse,
         fontFamily: fonts.bold,
     },
+    discountText: {
+        color: colors.textInverse,
+        fontFamily: fonts.price,
+    },
     storeDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        marginRight: 6,
+        width: 5,
+        height: 5,
+        borderRadius: 2.5,
+        marginRight: 5,
     },
 });
 
 const sizeStyleMap: Record<BadgeSize, { badge: ViewStyle; text: TextStyle }> = {
     sm: {
         badge: {
-            paddingVertical: spacing[1],
+            paddingVertical: 3,
             paddingHorizontal: spacing[2],
         },
         text: {
-            fontSize: fontSizes.xs,
+            fontSize: 10,
         },
     },
     md: {
@@ -208,7 +222,7 @@ const sizeStyleMap: Record<BadgeSize, { badge: ViewStyle; text: TextStyle }> = {
             paddingHorizontal: spacing[3],
         },
         text: {
-            fontSize: fontSizes.sm,
+            fontSize: fontSizes.xs,
         },
     },
     lg: {
@@ -217,7 +231,7 @@ const sizeStyleMap: Record<BadgeSize, { badge: ViewStyle; text: TextStyle }> = {
             paddingHorizontal: spacing[4],
         },
         text: {
-            fontSize: fontSizes.md,
+            fontSize: fontSizes.sm,
         },
     },
 };
@@ -225,6 +239,8 @@ const sizeStyleMap: Record<BadgeSize, { badge: ViewStyle; text: TextStyle }> = {
 const variantStyles: Record<BadgeVariant, ViewStyle> = {
     default: {
         backgroundColor: colors.surfaceLight,
+        borderWidth: 1,
+        borderColor: colors.border,
     },
     success: {
         backgroundColor: colors.successMuted,
@@ -258,6 +274,6 @@ const variantTextStyles: Record<BadgeVariant, TextStyle> = {
         color: colors.primary,
     },
     gradient: {
-        color: colors.textPrimary,
+        color: colors.textInverse,
     },
 };

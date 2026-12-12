@@ -10,11 +10,11 @@ import {
     ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
+import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { useAuthStore } from '../store/authStore';
@@ -55,10 +55,7 @@ export const LoginScreen: React.FC = () => {
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" />
-            <LinearGradient
-                colors={[colors.background, colors.surface]}
-                style={StyleSheet.absoluteFill}
-            />
+            <AmbientBackdrop />
 
             <SafeAreaView style={styles.safeArea}>
                 <KeyboardAvoidingView
@@ -71,15 +68,13 @@ export const LoginScreen: React.FC = () => {
                     >
                         {/* Header */}
                         <View style={styles.header}>
-                            <LinearGradient
-                                colors={colors.gradients.primary}
-                                style={styles.logoGradient}
-                            >
-                                <Ionicons name="pricetag" size={40} color="white" />
-                            </LinearGradient>
+                            <View style={styles.logoFrame}>
+                                <Ionicons name="pricetag" size={32} color={colors.primary} />
+                            </View>
+                            <Text style={styles.eyebrow}>PRICETRACKER ACCOUNT</Text>
                             <Text style={styles.title}>Welcome Back</Text>
                             <Text style={styles.subtitle}>
-                                Sign in to sync your wishlist across devices
+                                Sign in to sync your tracked items across devices
                             </Text>
                         </View>
 
@@ -102,7 +97,8 @@ export const LoginScreen: React.FC = () => {
                                 onChangeText={setEmail}
                                 keyboardType="email-address"
                                 autoCapitalize="none"
-                                leftIcon={<Ionicons name="mail-outline" size={20} color={colors.textMuted} />}
+                                leftIcon={<Ionicons name="mail-outline" size={18} color={colors.textMuted} />}
+                                containerStyle={{ marginBottom: 0 }}
                             />
 
                             <Input
@@ -111,7 +107,8 @@ export const LoginScreen: React.FC = () => {
                                 value={password}
                                 onChangeText={setPassword}
                                 secureTextEntry
-                                leftIcon={<Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} />}
+                                leftIcon={<Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />}
+                                containerStyle={{ marginBottom: 0 }}
                             />
 
                             <Button
@@ -124,7 +121,7 @@ export const LoginScreen: React.FC = () => {
 
                             <View style={styles.divider}>
                                 <View style={styles.dividerLine} />
-                                <Text style={styles.dividerText}>or</Text>
+                                <Text style={styles.dividerText}>OR</Text>
                                 <View style={styles.dividerLine} />
                             </View>
 
@@ -132,16 +129,15 @@ export const LoginScreen: React.FC = () => {
                                 title="Continue as Guest"
                                 variant="outline"
                                 onPress={handleSkip}
-                                icon={<Ionicons name="person-outline" size={20} color={colors.primary} />}
-                                style={styles.button}
+                                icon={<Ionicons name="person-outline" size={18} color={colors.textPrimary} />}
                             />
                         </View>
 
                         {/* Footer */}
                         <View style={styles.footer}>
-                            <Text style={styles.footerText}>Don't have an account?</Text>
+                            <Text style={styles.footerText}>New to PriceTracker?</Text>
                             <TouchableOpacity onPress={() => navigation.navigate('Signup' as never)}>
-                                <Text style={styles.footerLink}> Sign Up</Text>
+                                <Text style={styles.footerLink}> Create Account</Text>
                             </TouchableOpacity>
                         </View>
                     </ScrollView>
@@ -171,24 +167,34 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginBottom: spacing[8],
     },
-    logoGradient: {
-        width: 80,
-        height: 80,
-        borderRadius: 20,
+    logoFrame: {
+        width: 72,
+        height: 72,
+        borderRadius: 22,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.borderFocus,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: spacing[4],
     },
+    eyebrow: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.primary,
+        letterSpacing: 1.5,
+        marginBottom: spacing[1],
+    },
     title: {
-        fontFamily: fonts.bold,
+        fontFamily: fonts.displayBold,
         fontSize: fontSizes['3xl'],
         color: colors.textPrimary,
         marginBottom: spacing[2],
     },
     subtitle: {
         fontFamily: fonts.regular,
-        fontSize: fontSizes.md,
-        color: colors.textMuted,
+        fontSize: fontSizes.sm,
+        color: colors.textSecondary,
         textAlign: 'center',
     },
     form: {
@@ -199,6 +205,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         backgroundColor: colors.errorMuted,
         borderRadius: borderRadius.lg,
+        borderWidth: 1,
+        borderColor: 'rgba(248, 113, 113, 0.3)',
         padding: spacing[3],
         gap: spacing[2],
     },
@@ -214,7 +222,7 @@ const styles = StyleSheet.create({
     divider: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginVertical: spacing[4],
+        marginVertical: spacing[2],
     },
     dividerLine: {
         flex: 1,
@@ -222,9 +230,10 @@ const styles = StyleSheet.create({
         backgroundColor: colors.border,
     },
     dividerText: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: 10,
         color: colors.textMuted,
+        letterSpacing: 1,
         marginHorizontal: spacing[4],
     },
     footer: {
@@ -238,7 +247,7 @@ const styles = StyleSheet.create({
         color: colors.textMuted,
     },
     footerLink: {
-        fontFamily: fonts.semiBold,
+        fontFamily: fonts.bold,
         fontSize: fontSizes.md,
         color: colors.primary,
     },

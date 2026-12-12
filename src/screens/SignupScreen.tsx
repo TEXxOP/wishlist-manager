@@ -10,11 +10,11 @@ import {
     ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
+import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { useAuthStore } from '../store/authStore';
@@ -68,10 +68,7 @@ export const SignupScreen: React.FC = () => {
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" />
-            <LinearGradient
-                colors={[colors.background, colors.surface]}
-                style={StyleSheet.absoluteFill}
-            />
+            <AmbientBackdrop />
 
             <SafeAreaView style={styles.safeArea}>
                 <KeyboardAvoidingView
@@ -86,21 +83,20 @@ export const SignupScreen: React.FC = () => {
                         <TouchableOpacity
                             style={styles.backButton}
                             onPress={() => navigation.goBack()}
+                            activeOpacity={0.8}
                         >
-                            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+                            <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
                         </TouchableOpacity>
 
                         {/* Header */}
                         <View style={styles.header}>
-                            <LinearGradient
-                                colors={colors.gradients.primary}
-                                style={styles.logoGradient}
-                            >
-                                <Ionicons name="person-add" size={40} color="white" />
-                            </LinearGradient>
+                            <View style={styles.logoFrame}>
+                                <Ionicons name="person-add" size={30} color={colors.primary} />
+                            </View>
+                            <Text style={styles.eyebrow}>NEW DOSSIER</Text>
                             <Text style={styles.title}>Create Account</Text>
                             <Text style={styles.subtitle}>
-                                Join to sync your wishlist across all devices
+                                Join to sync your tracked wishlist across devices
                             </Text>
                         </View>
 
@@ -122,7 +118,8 @@ export const SignupScreen: React.FC = () => {
                                 value={name}
                                 onChangeText={setName}
                                 autoCapitalize="words"
-                                leftIcon={<Ionicons name="person-outline" size={20} color={colors.textMuted} />}
+                                leftIcon={<Ionicons name="person-outline" size={18} color={colors.textMuted} />}
+                                containerStyle={{ marginBottom: 0 }}
                             />
 
                             <Input
@@ -132,7 +129,8 @@ export const SignupScreen: React.FC = () => {
                                 onChangeText={setEmail}
                                 keyboardType="email-address"
                                 autoCapitalize="none"
-                                leftIcon={<Ionicons name="mail-outline" size={20} color={colors.textMuted} />}
+                                leftIcon={<Ionicons name="mail-outline" size={18} color={colors.textMuted} />}
+                                containerStyle={{ marginBottom: 0 }}
                             />
 
                             <Input
@@ -141,7 +139,8 @@ export const SignupScreen: React.FC = () => {
                                 value={password}
                                 onChangeText={setPassword}
                                 secureTextEntry
-                                leftIcon={<Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} />}
+                                leftIcon={<Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />}
+                                containerStyle={{ marginBottom: 0 }}
                             />
 
                             <Input
@@ -150,7 +149,8 @@ export const SignupScreen: React.FC = () => {
                                 value={confirmPassword}
                                 onChangeText={setConfirmPassword}
                                 secureTextEntry
-                                leftIcon={<Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} />}
+                                leftIcon={<Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />}
+                                containerStyle={{ marginBottom: 0 }}
                             />
 
                             <Button
@@ -194,6 +194,10 @@ const styles = StyleSheet.create({
     backButton: {
         width: 40,
         height: 40,
+        borderRadius: 20,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.borderLight,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: spacing[4],
@@ -202,24 +206,34 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginBottom: spacing[6],
     },
-    logoGradient: {
-        width: 80,
-        height: 80,
-        borderRadius: 20,
+    logoFrame: {
+        width: 70,
+        height: 70,
+        borderRadius: 22,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.borderFocus,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: spacing[4],
     },
+    eyebrow: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.primary,
+        letterSpacing: 1.5,
+        marginBottom: spacing[1],
+    },
     title: {
-        fontFamily: fonts.bold,
+        fontFamily: fonts.displayBold,
         fontSize: fontSizes['3xl'],
         color: colors.textPrimary,
         marginBottom: spacing[2],
     },
     subtitle: {
         fontFamily: fonts.regular,
-        fontSize: fontSizes.md,
-        color: colors.textMuted,
+        fontSize: fontSizes.sm,
+        color: colors.textSecondary,
         textAlign: 'center',
     },
     form: {
@@ -230,6 +244,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         backgroundColor: colors.errorMuted,
         borderRadius: borderRadius.lg,
+        borderWidth: 1,
+        borderColor: 'rgba(248, 113, 113, 0.3)',
         padding: spacing[3],
         gap: spacing[2],
     },
@@ -253,7 +269,7 @@ const styles = StyleSheet.create({
         color: colors.textMuted,
     },
     footerLink: {
-        fontFamily: fonts.semiBold,
+        fontFamily: fonts.bold,
         fontSize: fontSizes.md,
         color: colors.primary,
     },

@@ -26,7 +26,7 @@ interface ProductCardProps {
 }
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_WIDTH = (SCREEN_WIDTH - 48) / 2;
+const CARD_WIDTH = (SCREEN_WIDTH - 44) / 2;
 
 export const ProductCard: React.FC<ProductCardProps> = ({
     product,
@@ -76,14 +76,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     style={styles.listCard}
                     activeOpacity={1}
                 >
-                    <Image source={{ uri: product.imageUrl }} style={styles.listImage} />
+                    <View style={styles.listImageWrap}>
+                        <Image source={{ uri: product.imageUrl }} style={styles.listImage} />
+                        {isAtLowest && (
+                            <View style={styles.listLowestDot} />
+                        )}
+                    </View>
 
                     <View style={styles.listContent}>
                         <View style={styles.listHeader}>
                             <StoreBadge store={product.store} size="sm" />
                             {isAtLowest && (
                                 <View style={styles.lowestBadge}>
-                                    <Text style={styles.lowestText}>LOWEST</Text>
+                                    <Text style={styles.lowestText}>ALL-TIME LOW</Text>
                                 </View>
                             )}
                         </View>
@@ -96,20 +101,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                             <Text style={styles.listPrice}>
                                 {formatPrice(product.currentPrice)}
                             </Text>
-                            {product.originalPrice && (
+                            {product.originalPrice && product.originalPrice > product.currentPrice && (
                                 <Text style={styles.listOriginalPrice}>
                                     {formatPrice(product.originalPrice)}
                                 </Text>
                             )}
                             {discount > 0 && (
-                                <Text style={styles.listDiscount}>{discount}% off</Text>
+                                <View style={styles.listDiscountPill}>
+                                    <Text style={styles.listDiscount}>-{discount}%</Text>
+                                </View>
                             )}
                         </View>
                     </View>
 
                     {onRemove && (
-                        <TouchableOpacity onPress={handleRemove} style={styles.removeButton}>
-                            <Ionicons name="close" size={18} color={colors.textMuted} />
+                        <TouchableOpacity
+                            onPress={handleRemove}
+                            style={styles.removeButton}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                            <Ionicons name="close" size={16} color={colors.textMuted} />
                         </TouchableOpacity>
                     )}
                 </TouchableOpacity>
@@ -126,36 +137,42 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 style={styles.gridCard}
                 activeOpacity={1}
             >
-                {/* Image */}
+                {/* Image Frame */}
                 <View style={styles.imageContainer}>
                     <Image source={{ uri: product.imageUrl }} style={styles.gridImage} />
 
-                    {/* Store badge */}
-                    <View style={styles.storeBadgeContainer}>
+                    <LinearGradient
+                        colors={['rgba(11,11,10,0.25)', 'transparent', 'rgba(11,11,10,0.75)']}
+                        locations={[0, 0.45, 1]}
+                        style={StyleSheet.absoluteFill}
+                    />
+
+                    {/* Top row: Store tag & Remove action */}
+                    <View style={styles.imageTopRow}>
                         <StoreBadge store={product.store} size="sm" />
+                        {onRemove && (
+                            <TouchableOpacity
+                                onPress={handleRemove}
+                                style={styles.gridRemoveButton}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            >
+                                <Ionicons name="close" size={13} color={colors.textSecondary} />
+                            </TouchableOpacity>
+                        )}
                     </View>
 
-                    {/* Discount badge */}
-                    {discount >= 10 && (
-                        <View style={styles.discountBadgeContainer}>
-                            <DiscountBadge percentage={discount} size="sm" />
-                        </View>
-                    )}
-
-                    {/* Lowest price indicator */}
-                    {isAtLowest && (
-                        <View style={styles.lowestIndicator}>
-                            <LinearGradient
-                                colors={['#10B981', '#059669']}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
-                                style={styles.lowestGradient}
-                            >
-                                <Ionicons name="trending-down" size={12} color="white" />
-                                <Text style={styles.lowestIndicatorText}>Lowest</Text>
-                            </LinearGradient>
-                        </View>
-                    )}
+                    {/* Bottom row on image: Lowest badge + Discount pill */}
+                    <View style={styles.imageBottomRow}>
+                        {isAtLowest ? (
+                            <View style={styles.lowestPill}>
+                                <Ionicons name="trending-down" size={11} color={colors.textInverse} />
+                                <Text style={styles.lowestIndicatorText}>LOWEST</Text>
+                            </View>
+                        ) : (
+                            <View />
+                        )}
+                        {discount >= 5 && <DiscountBadge percentage={discount} size="sm" />}
+                    </View>
                 </View>
 
                 {/* Content */}
@@ -168,7 +185,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                         <Text style={styles.gridPrice}>
                             {formatPrice(product.currentPrice)}
                         </Text>
-                        {product.originalPrice && (
+                        {product.originalPrice && product.originalPrice > product.currentPrice && (
                             <Text style={styles.gridOriginalPrice}>
                                 {formatPrice(product.originalPrice)}
                             </Text>
@@ -176,22 +193,23 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     </View>
 
                     {/* Target price indicator */}
-                    {product.targetPrice && (
-                        <View style={styles.targetRow}>
-                            <Ionicons name="notifications-outline" size={12} color={colors.textMuted} />
-                            <Text style={styles.targetText}>
-                                Alert at {formatPrice(product.targetPrice)}
-                            </Text>
-                        </View>
-                    )}
+                    <View style={styles.cardFooter}>
+                        {product.targetPrice ? (
+                            <View style={styles.targetRow}>
+                                <Ionicons name="notifications-outline" size={11} color={colors.primary} />
+                                <Text style={styles.targetText}>
+                                    Target {formatPrice(product.targetPrice)}
+                                </Text>
+                            </View>
+                        ) : (
+                            <View style={styles.targetRow}>
+                                <Ionicons name="pulse-outline" size={11} color={colors.textMuted} />
+                                <Text style={styles.trackingMutedText}>Auto-tracking</Text>
+                            </View>
+                        )}
+                        <Ionicons name="arrow-up-outline" size={13} color={colors.textMuted} style={styles.cornerArrow} />
+                    </View>
                 </View>
-
-                {/* Remove button */}
-                {onRemove && (
-                    <TouchableOpacity onPress={handleRemove} style={styles.gridRemoveButton}>
-                        <Ionicons name="close-circle" size={22} color={colors.textMuted} />
-                    </TouchableOpacity>
-                )}
             </TouchableOpacity>
         </Animated.View>
     );
@@ -205,12 +223,12 @@ const styles = StyleSheet.create({
         borderRadius: borderRadius.xl,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: colors.borderLight,
         ...shadows.sm,
     },
     imageContainer: {
         position: 'relative',
-        height: CARD_WIDTH * 0.9,
+        height: CARD_WIDTH * 0.96,
         backgroundColor: colors.surfaceLight,
     },
     gridImage: {
@@ -218,34 +236,48 @@ const styles = StyleSheet.create({
         height: '100%',
         resizeMode: 'cover',
     },
-    storeBadgeContainer: {
+    imageTopRow: {
         position: 'absolute',
         top: spacing[2],
         left: spacing[2],
-    },
-    discountBadgeContainer: {
-        position: 'absolute',
-        top: spacing[2],
         right: spacing[2],
-    },
-    lowestIndicator: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-    },
-    lowestGradient: {
         flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    gridRemoveButton: {
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: 'rgba(11, 11, 10, 0.72)',
+        borderWidth: 1,
+        borderColor: colors.borderLight,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: spacing[1],
-        gap: 4,
+    },
+    imageBottomRow: {
+        position: 'absolute',
+        bottom: spacing[2],
+        left: spacing[2],
+        right: spacing[2],
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    lowestPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.success,
+        paddingHorizontal: spacing[2],
+        paddingVertical: 3,
+        borderRadius: borderRadius.full,
+        gap: 3,
     },
     lowestIndicatorText: {
-        fontFamily: fonts.bold,
-        fontSize: fontSizes.xs,
-        color: colors.textPrimary,
-        textTransform: 'uppercase',
+        fontFamily: fonts.mono,
+        fontSize: 9,
+        color: colors.textInverse,
+        letterSpacing: 0.6,
     },
     gridContent: {
         padding: spacing[3],
@@ -255,12 +287,14 @@ const styles = StyleSheet.create({
         fontSize: fontSizes.sm,
         color: colors.textPrimary,
         marginBottom: spacing[2],
-        lineHeight: fontSizes.sm * 1.4,
+        lineHeight: fontSizes.sm * 1.38,
+        minHeight: fontSizes.sm * 1.38 * 2,
     },
     priceContainer: {
         flexDirection: 'row',
         alignItems: 'baseline',
         gap: spacing[2],
+        flexWrap: 'wrap',
     },
     gridPrice: {
         fontFamily: fonts.price,
@@ -268,45 +302,70 @@ const styles = StyleSheet.create({
         color: colors.textPrimary,
     },
     gridOriginalPrice: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: fontSizes.xs,
         color: colors.textMuted,
         textDecorationLine: 'line-through',
+    },
+    cardFooter: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: spacing[2] + 2,
+        paddingTop: spacing[2],
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
     },
     targetRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: spacing[2],
         gap: 4,
     },
     targetText: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.xs,
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.primary,
+    },
+    trackingMutedText: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
         color: colors.textMuted,
     },
-    gridRemoveButton: {
-        position: 'absolute',
-        top: spacing[2],
-        right: spacing[2],
-        zIndex: 20,
+    cornerArrow: {
+        transform: [{ rotate: '45deg' }],
     },
 
     // List styles
     listCard: {
         flexDirection: 'row',
+        alignItems: 'center',
         backgroundColor: colors.surface,
-        borderRadius: borderRadius.lg,
+        borderRadius: borderRadius.xl,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: colors.borderLight,
         padding: spacing[3],
         gap: spacing[3],
     },
+    listImageWrap: {
+        position: 'relative',
+    },
     listImage: {
-        width: 80,
-        height: 80,
-        borderRadius: borderRadius.md,
+        width: 78,
+        height: 78,
+        borderRadius: borderRadius.lg,
         backgroundColor: colors.surfaceLight,
+    },
+    listLowestDot: {
+        position: 'absolute',
+        top: -3,
+        right: -3,
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        backgroundColor: colors.success,
+        borderWidth: 2,
+        borderColor: colors.surface,
     },
     listContent: {
         flex: 1,
@@ -316,17 +375,18 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing[2],
-        marginBottom: spacing[1],
+        marginBottom: spacing[1] + 2,
     },
     listName: {
         fontFamily: fonts.medium,
         fontSize: fontSizes.md,
         color: colors.textPrimary,
         marginBottom: spacing[2],
+        lineHeight: fontSizes.md * 1.32,
     },
     listPriceRow: {
         flexDirection: 'row',
-        alignItems: 'baseline',
+        alignItems: 'center',
         gap: spacing[2],
     },
     listPrice: {
@@ -335,15 +395,21 @@ const styles = StyleSheet.create({
         color: colors.textPrimary,
     },
     listOriginalPrice: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: fontSizes.xs,
         color: colors.textMuted,
         textDecorationLine: 'line-through',
     },
+    listDiscountPill: {
+        backgroundColor: colors.primaryMuted,
+        paddingHorizontal: spacing[2],
+        paddingVertical: 2,
+        borderRadius: borderRadius.sm,
+    },
     listDiscount: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.sm,
-        color: colors.success,
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.primary,
     },
     lowestBadge: {
         backgroundColor: colors.successMuted,
@@ -352,13 +418,17 @@ const styles = StyleSheet.create({
         borderRadius: borderRadius.sm,
     },
     lowestText: {
-        fontFamily: fonts.bold,
+        fontFamily: fonts.mono,
         fontSize: 9,
         color: colors.success,
-        letterSpacing: 0.5,
+        letterSpacing: 0.6,
     },
     removeButton: {
-        padding: spacing[2],
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: colors.surfaceLight,
+        alignItems: 'center',
         justifyContent: 'center',
     },
 });

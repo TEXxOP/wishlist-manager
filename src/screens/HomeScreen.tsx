@@ -1,11 +1,10 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import {
     View,
     Text,
     StyleSheet,
     ScrollView,
     RefreshControl,
-    Dimensions,
     TouchableOpacity,
     StatusBar,
     Animated,
@@ -13,44 +12,74 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useProductsStore } from '../store/productsStore';
+import { useAuthStore } from '../store/authStore';
 import { ProductCard } from '../components/ProductCard';
+import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
+import { GlassCard } from '../components/ui/Card';
 import { SearchInput } from '../components/ui/Input';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius, shadows } from '../theme/spacing';
 import { fonts, fontSizes } from '../theme/typography';
+import { formatPrice } from '../utils/formatters';
 import { Product, RootStackParamList } from '../types';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type FilterOption = 'all' | 'lowest' | 'amazon' | 'flipkart' | 'myntra';
+
+const filterChips: { key: FilterOption; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'lowest', label: 'At Lowest' },
+    { key: 'amazon', label: 'Amazon' },
+    { key: 'flipkart', label: 'Flipkart' },
+    { key: 'myntra', label: 'Myntra' },
+];
 
 export const HomeScreen: React.FC = () => {
     const navigation = useNavigation<NavigationProp>();
-    const { products, isLoading, error, fetchProducts, removeProduct, clearError } = useProductsStore();
+    const { products, error, fetchProducts, removeProduct, clearError } = useProductsStore();
+    const user = useAuthStore((state) => state.user);
+
     const [searchQuery, setSearchQuery] = useState('');
+    const [activeFilter, setActiveFilter] = useState<FilterOption>('all');
+    const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [refreshing, setRefreshing] = useState(false);
 
     const fadeAnim = useRef(new Animated.Value(0)).current;
+    const translateAnim = useRef(new Animated.Value(14)).current;
 
     useEffect(() => {
-        // Fetch products from API on mount
         fetchProducts();
 
-        Animated.timing(fadeAnim, {
-            toValue: 1,
-            duration: 500,
-            useNativeDriver: true,
-        }).start();
+        Animated.parallel([
+            Animated.timing(fadeAnim, {
+                toValue: 1,
+                duration: 500,
+                useNativeDriver: true,
+            }),
+            Animated.timing(translateAnim, {
+                toValue: 0,
+                duration: 500,
+                useNativeDriver: true,
+            }),
+        ]).start();
     }, []);
 
-    const filteredProducts = products.filter((p) =>
-        p.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const filteredProducts = useMemo(() => {
+        return products.filter((p) => {
+            const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
+            if (!matchesSearch) return false;
+            if (activeFilter === 'lowest') return p.currentPrice <= p.lowestPrice * 1.02;
+            if (activeFilter === 'amazon' || activeFilter === 'flipkart' || activeFilter === 'myntra') {
+                return p.store === activeFilter;
+            }
+            return true;
+        });
+    }, [products, searchQuery, activeFilter]);
 
     const onRefresh = useCallback(async () => {
         setRefreshing(true);
@@ -63,8 +92,8 @@ export const HomeScreen: React.FC = () => {
         navigation.navigate('ProductDetail', { productId });
     };
 
-
     const handleAddProduct = () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         navigation.navigate('AddProduct');
     };
 
@@ -87,95 +116,58 @@ export const HomeScreen: React.FC = () => {
     };
 
     const handleProfilePress = () => {
-        // Navigate to Settings tab
         navigation.navigate('Main', { screen: 'Settings' } as any);
     };
 
-    // Calculate potential savings - based on actual price tracking
-    // Shows savings from highest tracked price vs current (real savings from tracking)
+    const toggleViewMode = () => {
+        Haptics.selectionAsync();
+        setViewMode((prev) => (prev === 'grid' ? 'list' : 'grid'));
+    };
+
     const totalSavings = products.reduce((acc, p) => {
-        // Only count if current price is lower than the highest we've seen
         if (p.highestPrice && p.highestPrice > p.currentPrice) {
             return acc + (p.highestPrice - p.currentPrice);
         }
         return acc;
     }, 0);
 
+    const lowestCount = products.filter((p) => p.currentPrice <= p.lowestPrice * 1.02).length;
+    const targetsCount = products.filter((p) => !!p.targetPrice).length;
+    const userInitial = user?.name ? user.name.trim().charAt(0).toUpperCase() : null;
+
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" />
+            <AmbientBackdrop />
 
-            {/* Gradient background */}
-            <LinearGradient
-                colors={[colors.background, '#0D1221', colors.background]}
-                style={StyleSheet.absoluteFill}
-            />
-
-            {/* Header */}
             <SafeAreaView edges={['top']} style={styles.safeArea}>
                 <View style={styles.header}>
                     <View style={styles.headerTop}>
                         <View>
-                            <Text style={styles.greeting}>Your Wishlist</Text>
-                            <Text style={styles.itemCount}>
-                                {products.length} items tracked
-                            </Text>
+                            <Text style={styles.eyebrow}>WISHLIST LEDGER</Text>
+                            <Text style={styles.greeting}>Curated Drops</Text>
                         </View>
-                        <TouchableOpacity style={styles.profileButton} onPress={handleProfilePress}>
-                            <LinearGradient
-                                colors={colors.gradients.primary}
-                                style={styles.profileGradient}
-                            >
-                                <Ionicons name="person" size={20} color="white" />
-                            </LinearGradient>
+                        <TouchableOpacity style={styles.profileButton} onPress={handleProfilePress} activeOpacity={0.8}>
+                            <View style={styles.profileInner}>
+                                {userInitial ? (
+                                    <Text style={styles.profileInitial}>{userInitial}</Text>
+                                ) : (
+                                    <Ionicons name="person-outline" size={18} color={colors.primary} />
+                                )}
+                            </View>
                         </TouchableOpacity>
                     </View>
 
-                    {/* Search */}
-                    <View style={styles.searchContainer}>
-                        <SearchInput
-                            placeholder="Search products..."
-                            value={searchQuery}
-                            onChangeText={setSearchQuery}
-                            onClear={() => setSearchQuery('')}
-                            containerStyle={styles.searchInput}
-                        />
-                    </View>
+                    <SearchInput
+                        placeholder="Search tracked items..."
+                        value={searchQuery}
+                        onChangeText={setSearchQuery}
+                        onClear={() => setSearchQuery('')}
+                        containerStyle={styles.searchInput}
+                    />
                 </View>
             </SafeAreaView>
 
-            {/* Stats card */}
-            <Animated.View style={[styles.statsContainer, { opacity: fadeAnim }]}>
-                <BlurView intensity={30} tint="dark" style={styles.statsBlur}>
-                    <LinearGradient
-                        colors={['rgba(99, 102, 241, 0.1)', 'rgba(34, 211, 238, 0.05)']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={styles.statsGradient}
-                    >
-                        <View style={styles.statItem}>
-                            <Text style={styles.statValue}>{products.length}</Text>
-                            <Text style={styles.statLabel}>Products</Text>
-                        </View>
-                        <View style={styles.statDivider} />
-                        <View style={styles.statItem}>
-                            <Text style={[styles.statValue, styles.savingsValue]}>
-                                ₹{totalSavings.toLocaleString('en-IN')}
-                            </Text>
-                            <Text style={styles.statLabel}>Potential Savings</Text>
-                        </View>
-                        <View style={styles.statDivider} />
-                        <View style={styles.statItem}>
-                            <Text style={styles.statValue}>
-                                {products.filter(p => p.currentPrice <= p.lowestPrice * 1.02).length}
-                            </Text>
-                            <Text style={styles.statLabel}>At Lowest</Text>
-                        </View>
-                    </LinearGradient>
-                </BlurView>
-            </Animated.View>
-
-            {/* Products grid */}
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
@@ -188,11 +180,96 @@ export const HomeScreen: React.FC = () => {
                     />
                 }
             >
-                <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>Your Items</Text>
-                    <TouchableOpacity style={styles.filterButton}>
-                        <Ionicons name="options-outline" size={20} color={colors.textSecondary} />
+                {/* Asymmetric Bento Ledger Card */}
+                <Animated.View
+                    style={[
+                        styles.statsContainer,
+                        { opacity: fadeAnim, transform: [{ translateY: translateAnim }] },
+                    ]}
+                >
+                    <GlassCard borderGradient variant="elevated">
+                        <View style={styles.bentoGrid}>
+                            <View style={styles.bentoPrimary}>
+                                <Text style={styles.bentoEyebrow}>POTENTIAL SAVINGS</Text>
+                                <Text style={styles.bentoHeroValue}>
+                                    {formatPrice(totalSavings)}
+                                </Text>
+                                <View style={styles.lowestCallout}>
+                                    <View style={styles.pulseDot} />
+                                    <Text style={styles.lowestCalloutText}>
+                                        {lowestCount} AT ALL-TIME LOW
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.bentoDivider} />
+
+                            <View style={styles.bentoSecondaryCol}>
+                                <View style={styles.bentoMiniCell}>
+                                    <Text style={styles.bentoMiniLabel}>TRACKED</Text>
+                                    <Text style={styles.bentoMiniValue}>{products.length}</Text>
+                                </View>
+                                <View style={styles.bentoHorizontalDivider} />
+                                <View style={styles.bentoMiniCell}>
+                                    <Text style={styles.bentoMiniLabel}>ALERTS ON</Text>
+                                    <Text style={[styles.bentoMiniValue, { color: colors.primary }]}>
+                                        {targetsCount}
+                                    </Text>
+                                </View>
+                            </View>
+                        </View>
+                    </GlassCard>
+                </Animated.View>
+
+                {/* Filter Chips + Layout Toggle */}
+                <View style={styles.controlsRow}>
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.filterScroll}
+                    >
+                        {filterChips.map((chip) => {
+                            const isActive = activeFilter === chip.key;
+                            return (
+                                <TouchableOpacity
+                                    key={chip.key}
+                                    onPress={() => {
+                                        Haptics.selectionAsync();
+                                        setActiveFilter(chip.key);
+                                    }}
+                                    style={[
+                                        styles.filterChip,
+                                        isActive && styles.filterChipActive,
+                                    ]}
+                                    activeOpacity={0.8}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.filterChipText,
+                                            isActive && styles.filterChipTextActive,
+                                        ]}
+                                    >
+                                        {chip.label}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </ScrollView>
+
+                    <TouchableOpacity onPress={toggleViewMode} style={styles.viewToggle} activeOpacity={0.8}>
+                        <Ionicons
+                            name={viewMode === 'grid' ? 'list-outline' : 'grid-outline'}
+                            size={18}
+                            color={colors.textPrimary}
+                        />
                     </TouchableOpacity>
+                </View>
+
+                <View style={styles.sectionHeader}>
+                    <Text style={styles.sectionTitle}>
+                        {activeFilter === 'all' ? 'Tracked Collection' : `${filterChips.find((c) => c.key === activeFilter)?.label}`}
+                    </Text>
+                    <Text style={styles.countMeta}>{filteredProducts.length} ITEMS</Text>
                 </View>
 
                 {/* Error display */}
@@ -201,20 +278,31 @@ export const HomeScreen: React.FC = () => {
                         <Ionicons name="warning-outline" size={20} color={colors.error} />
                         <Text style={styles.errorText}>{error}</Text>
                         <TouchableOpacity onPress={() => { clearError(); fetchProducts(); }}>
-                            <Text style={styles.retryText}>Retry</Text>
+                            <Text style={styles.retryText}>RETRY</Text>
                         </TouchableOpacity>
                     </View>
                 )}
 
                 {filteredProducts.length === 0 && !error ? (
                     <View style={styles.emptyState}>
-                        <Ionicons name="heart-outline" size={64} color={colors.textMuted} />
-                        <Text style={styles.emptyTitle}>No products yet</Text>
-                        <Text style={styles.emptyText}>
-                            Start tracking prices by adding products to your wishlist
+                        <View style={styles.emptyIconCircle}>
+                            <Ionicons name="pricetag-outline" size={34} color={colors.primary} />
+                        </View>
+                        <Text style={styles.emptyTitle}>
+                            {products.length === 0 ? 'Your ledger is empty' : 'No matching products'}
                         </Text>
+                        <Text style={styles.emptyText}>
+                            {products.length === 0
+                                ? 'Paste any Amazon, Flipkart, or Myntra link to start watching price drops.'
+                                : 'Try clearing your search or switching the store filter.'}
+                        </Text>
+                        {products.length === 0 && (
+                            <TouchableOpacity onPress={handleAddProduct} style={styles.emptyCta} activeOpacity={0.85}>
+                                <Text style={styles.emptyCtaText}>+ Track First Item</Text>
+                            </TouchableOpacity>
+                        )}
                     </View>
-                ) : (
+                ) : viewMode === 'grid' ? (
                     <View style={styles.productsGrid}>
                         {filteredProducts.map((product) => (
                             <ProductCard
@@ -226,13 +314,24 @@ export const HomeScreen: React.FC = () => {
                             />
                         ))}
                     </View>
+                ) : (
+                    <View style={styles.productsList}>
+                        {filteredProducts.map((product) => (
+                            <ProductCard
+                                key={(product as any)._id || product.id}
+                                product={product}
+                                onPress={handleProductPress}
+                                onRemove={handleRemoveProduct}
+                                variant="list"
+                            />
+                        ))}
+                    </View>
                 )}
 
-                {/* Bottom padding for tab bar */}
-                <View style={{ height: 100 }} />
+                <View style={{ height: 120 }} />
             </ScrollView>
 
-            {/* Floating Action Button */}
+            {/* Floating Action Pill */}
             <TouchableOpacity
                 onPress={handleAddProduct}
                 style={styles.fab}
@@ -244,7 +343,8 @@ export const HomeScreen: React.FC = () => {
                     end={{ x: 1, y: 1 }}
                     style={styles.fabGradient}
                 >
-                    <Ionicons name="add" size={28} color="white" />
+                    <Ionicons name="add" size={22} color={colors.textInverse} />
+                    <Text style={styles.fabLabel}>Track</Text>
                 </LinearGradient>
             </TouchableOpacity>
         </View>
@@ -262,6 +362,7 @@ const styles = StyleSheet.create({
     header: {
         paddingHorizontal: spacing[4],
         paddingBottom: spacing[3],
+        paddingTop: spacing[1],
     },
     headerTop: {
         flexDirection: 'row',
@@ -269,113 +370,231 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginBottom: spacing[4],
     },
+    eyebrow: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.primary,
+        letterSpacing: 1.5,
+        marginBottom: 4,
+    },
     greeting: {
-        fontFamily: fonts.bold,
+        fontFamily: fonts.displayBold,
         fontSize: fontSizes['3xl'],
         color: colors.textPrimary,
-    },
-    itemCount: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.sm,
-        color: colors.textMuted,
-        marginTop: spacing[1],
+        letterSpacing: -0.5,
     },
     profileButton: {
-        ...shadows.glow,
+        ...shadows.sm,
     },
-    profileGradient: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+    profileInner: {
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        backgroundColor: colors.surfaceLight,
+        borderWidth: 1,
+        borderColor: colors.borderLight,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    searchContainer: {
-        marginBottom: spacing[2],
+    profileInitial: {
+        fontFamily: fonts.displayBold,
+        fontSize: fontSizes.lg,
+        color: colors.primary,
     },
     searchInput: {
         marginBottom: 0,
     },
+    scrollContent: {
+        paddingHorizontal: spacing[4],
+        paddingTop: spacing[2],
+    },
     statsContainer: {
-        marginHorizontal: spacing[4],
-        marginBottom: spacing[4],
-        borderRadius: borderRadius.xl,
-        overflow: 'hidden',
+        marginBottom: spacing[5],
     },
-    statsBlur: {
-        borderRadius: borderRadius.xl,
-        overflow: 'hidden',
+    bentoGrid: {
+        flexDirection: 'row',
+        alignItems: 'stretch',
     },
-    statsGradient: {
+    bentoPrimary: {
+        flex: 1.45,
+        padding: spacing[4],
+        justifyContent: 'space-between',
+    },
+    bentoEyebrow: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.textMuted,
+        letterSpacing: 1,
+        marginBottom: spacing[1],
+    },
+    bentoHeroValue: {
+        fontFamily: fonts.price,
+        fontSize: fontSizes['3xl'],
+        color: colors.textPrimary,
+        letterSpacing: -0.6,
+        marginBottom: spacing[2],
+    },
+    lowestCallout: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: spacing[4],
-        borderRadius: borderRadius.xl,
+        alignSelf: 'flex-start',
+        gap: 6,
+        backgroundColor: colors.successMuted,
+        paddingHorizontal: spacing[2] + 2,
+        paddingVertical: 4,
+        borderRadius: borderRadius.full,
+    },
+    pulseDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: colors.success,
+    },
+    lowestCalloutText: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.success,
+        letterSpacing: 0.6,
+    },
+    bentoDivider: {
+        width: 1,
+        backgroundColor: colors.border,
+    },
+    bentoSecondaryCol: {
+        flex: 0.85,
+    },
+    bentoMiniCell: {
+        flex: 1,
+        paddingHorizontal: spacing[3],
+        paddingVertical: spacing[3],
+        justifyContent: 'center',
+    },
+    bentoHorizontalDivider: {
+        height: 1,
+        backgroundColor: colors.border,
+    },
+    bentoMiniLabel: {
+        fontFamily: fonts.mono,
+        fontSize: 9,
+        color: colors.textMuted,
+        letterSpacing: 0.9,
+        marginBottom: 3,
+    },
+    bentoMiniValue: {
+        fontFamily: fonts.price,
+        fontSize: fontSizes.xl,
+        color: colors.textPrimary,
+    },
+    controlsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: spacing[4],
+        gap: spacing[2],
+    },
+    filterScroll: {
+        gap: spacing[2],
+        paddingRight: spacing[2],
+    },
+    filterChip: {
+        paddingVertical: 7,
+        paddingHorizontal: spacing[3] + 2,
+        borderRadius: borderRadius.full,
+        backgroundColor: colors.surface,
         borderWidth: 1,
         borderColor: colors.border,
     },
-    statItem: {
-        flex: 1,
-        alignItems: 'center',
+    filterChipActive: {
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
     },
-    statValue: {
-        fontFamily: fonts.price,
-        fontSize: fontSizes['2xl'],
-        color: colors.textPrimary,
-    },
-    savingsValue: {
-        color: colors.success,
-    },
-    statLabel: {
-        fontFamily: fonts.regular,
+    filterChipText: {
+        fontFamily: fonts.medium,
         fontSize: fontSizes.xs,
-        color: colors.textMuted,
-        marginTop: spacing[1],
+        color: colors.textSecondary,
     },
-    statDivider: {
-        width: 1,
-        height: 40,
-        backgroundColor: colors.border,
+    filterChipTextActive: {
+        fontFamily: fonts.bold,
+        color: colors.textInverse,
     },
-    scrollContent: {
-        paddingHorizontal: spacing[4],
+    viewToggle: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.borderLight,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     sectionHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: spacing[4],
+        alignItems: 'baseline',
+        marginBottom: spacing[3],
     },
     sectionTitle: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.lg,
+        fontFamily: fonts.display,
+        fontSize: fontSizes.xl,
         color: colors.textPrimary,
     },
-    filterButton: {
-        padding: spacing[2],
+    countMeta: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.textMuted,
+        letterSpacing: 1,
     },
     productsGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: spacing[4],
+        gap: spacing[3],
+    },
+    productsList: {
+        gap: spacing[3],
     },
     emptyState: {
         alignItems: 'center',
-        paddingVertical: spacing[16],
+        paddingVertical: spacing[12],
+        paddingHorizontal: spacing[6],
+        backgroundColor: colors.surface,
+        borderRadius: borderRadius.xl,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    emptyIconCircle: {
+        width: 68,
+        height: 68,
+        borderRadius: 34,
+        backgroundColor: colors.primaryMuted,
+        borderWidth: 1,
+        borderColor: colors.borderFocus,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: spacing[4],
     },
     emptyTitle: {
-        fontFamily: fonts.semiBold,
+        fontFamily: fonts.display,
         fontSize: fontSizes.xl,
         color: colors.textPrimary,
-        marginTop: spacing[4],
     },
     emptyText: {
         fontFamily: fonts.regular,
-        fontSize: fontSizes.md,
-        color: colors.textMuted,
+        fontSize: fontSizes.sm,
+        color: colors.textSecondary,
         textAlign: 'center',
         marginTop: spacing[2],
-        paddingHorizontal: spacing[8],
+        lineHeight: fontSizes.sm * 1.5,
+    },
+    emptyCta: {
+        marginTop: spacing[5],
+        backgroundColor: colors.primary,
+        paddingVertical: spacing[3],
+        paddingHorizontal: spacing[5],
+        borderRadius: borderRadius.full,
+    },
+    emptyCtaText: {
+        fontFamily: fonts.bold,
+        fontSize: fontSizes.sm,
+        color: colors.textInverse,
     },
     fab: {
         position: 'absolute',
@@ -384,17 +603,25 @@ const styles = StyleSheet.create({
         ...shadows.glow,
     },
     fabGradient: {
-        width: 60,
-        height: 60,
-        borderRadius: 30,
+        flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
+        gap: 6,
+        paddingHorizontal: spacing[5],
+        height: 52,
+        borderRadius: 26,
+    },
+    fabLabel: {
+        fontFamily: fonts.bold,
+        fontSize: fontSizes.md,
+        color: colors.textInverse,
     },
     errorContainer: {
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: colors.errorMuted,
         borderRadius: borderRadius.lg,
+        borderWidth: 1,
+        borderColor: 'rgba(248, 113, 113, 0.3)',
         padding: spacing[3],
         marginBottom: spacing[4],
         gap: spacing[2],
@@ -406,8 +633,8 @@ const styles = StyleSheet.create({
         color: colors.error,
     },
     retryText: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: fontSizes.xs,
         color: colors.primary,
     },
 });

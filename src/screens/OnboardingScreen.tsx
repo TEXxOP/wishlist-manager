@@ -8,22 +8,25 @@ import {
     Animated,
     FlatList,
     ViewToken,
+    StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
 import { fonts, fontSizes } from '../theme/typography';
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 interface OnboardingSlide {
     id: string;
+    indexLabel: string;
     icon: keyof typeof Ionicons.glyphMap;
-    iconColors: readonly [string, string, ...string[]];
+    accentColor: string;
     title: string;
     subtitle: string;
     description: string;
@@ -32,27 +35,30 @@ interface OnboardingSlide {
 const slides: OnboardingSlide[] = [
     {
         id: '1',
+        indexLabel: '01 / 03',
         icon: 'pricetag',
-        iconColors: ['#6366F1', '#A855F7'] as const,
-        title: 'Track Prices',
-        subtitle: 'Never miss a deal',
-        description: 'Add products from Amazon, Flipkart & Myntra. We\'ll monitor prices 24/7 and notify you when they drop.',
+        accentColor: colors.primary,
+        title: 'Track Every Drop',
+        subtitle: 'PRECISION WATCHLIST',
+        description: 'Add products from Amazon, Flipkart & Myntra. We monitor price swings round the clock.',
     },
     {
         id: '2',
+        indexLabel: '02 / 03',
         icon: 'notifications',
-        iconColors: ['#22D3EE', '#6366F1'] as const,
-        title: 'Smart Alerts',
-        subtitle: 'Get notified instantly',
-        description: 'Set your target price and receive instant notifications when products reach your desired price point.',
+        accentColor: colors.secondary,
+        title: 'Target Price Radar',
+        subtitle: 'INSTANT TRIGGERS',
+        description: 'Set your exact buy threshold and get alerted the moment a product hits your target.',
     },
     {
         id: '3',
+        indexLabel: '03 / 03',
         icon: 'trending-down',
-        iconColors: ['#10B981', '#22D3EE'] as const,
-        title: 'Save Money',
-        subtitle: 'Shop smarter',
-        description: 'View price history, get buy recommendations, and save money by buying at the perfect time.',
+        accentColor: colors.success,
+        title: 'Buy at the Bottom',
+        subtitle: '90-DAY INTELLIGENCE',
+        description: 'Inspect price history curves, spot all-time lows, and know whether to buy now or wait.',
     },
 ];
 
@@ -100,19 +106,19 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
 
         const scale = scrollX.interpolate({
             inputRange,
-            outputRange: [0.8, 1, 0.8],
+            outputRange: [0.85, 1, 0.85],
             extrapolate: 'clamp',
         });
 
         const opacity = scrollX.interpolate({
             inputRange,
-            outputRange: [0.3, 1, 0.3],
+            outputRange: [0.25, 1, 0.25],
             extrapolate: 'clamp',
         });
 
         const translateY = scrollX.interpolate({
             inputRange,
-            outputRange: [50, 0, 50],
+            outputRange: [36, 0, 36],
             extrapolate: 'clamp',
         });
 
@@ -124,50 +130,20 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                         { transform: [{ scale }, { translateY }], opacity },
                     ]}
                 >
-                    <LinearGradient
-                        colors={item.iconColors}
-                        style={styles.iconGradient}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                    >
-                        <View style={styles.iconInner}>
-                            <Ionicons name={item.icon} size={64} color="white" />
-                        </View>
-                    </LinearGradient>
-
-                    {/* Decorative circles */}
-                    <View style={[styles.decorCircle, styles.decorCircle1]} />
-                    <View style={[styles.decorCircle, styles.decorCircle2]} />
-                    <View style={[styles.decorCircle, styles.decorCircle3]} />
+                    <View style={[styles.decorRingOuter, { borderColor: `${item.accentColor}22` }]} />
+                    <View style={[styles.decorRingInner, { borderColor: `${item.accentColor}40` }]} />
+                    <View style={[styles.emblemCard, { borderColor: `${item.accentColor}60` }]}>
+                        <Ionicons name={item.icon} size={50} color={item.accentColor} />
+                    </View>
                 </Animated.View>
 
                 <Animated.View style={[styles.textContainer, { opacity, transform: [{ translateY }] }]}>
-                    <Text style={styles.subtitle}>{item.subtitle}</Text>
+                    <Text style={[styles.subtitle, { color: item.accentColor }]}>
+                        {item.indexLabel} · {item.subtitle}
+                    </Text>
                     <Text style={styles.title}>{item.title}</Text>
                     <Text style={styles.description}>{item.description}</Text>
                 </Animated.View>
-            </View>
-        );
-    };
-
-    const renderPagination = () => {
-        return (
-            <View style={styles.pagination}>
-                {slides.map((_, index) => {
-                    const isActive = index === currentIndex;
-                    return (
-                        <View
-                            key={index}
-                            style={[
-                                styles.dot,
-                                {
-                                    width: isActive ? 24 : 8,
-                                    opacity: isActive ? 1 : 0.3,
-                                },
-                            ]}
-                        />
-                    );
-                })}
             </View>
         );
     };
@@ -176,18 +152,15 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
 
     return (
         <View style={styles.container}>
-            <LinearGradient
-                colors={[colors.background, colors.surface, colors.background]}
-                style={StyleSheet.absoluteFill}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-            />
+            <StatusBar barStyle="light-content" />
+            <AmbientBackdrop />
 
             <SafeAreaView style={styles.safeArea}>
-                {/* Skip button */}
+                {/* Header */}
                 <View style={styles.header}>
+                    <Text style={styles.brandWordmark}>PRICETRACKER</Text>
                     <TouchableOpacity onPress={handleSkip} style={styles.skipButton}>
-                        <Text style={styles.skipText}>Skip</Text>
+                        <Text style={styles.skipText}>SKIP</Text>
                     </TouchableOpacity>
                 </View>
 
@@ -207,14 +180,30 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                     )}
                     onViewableItemsChanged={viewableItemsChanged}
                     viewabilityConfig={viewConfig}
-                    scrollEventThrottle={32}
+                    scrollEventThrottle={16}
                 />
 
                 {/* Bottom section */}
                 <View style={styles.bottomSection}>
-                    {renderPagination()}
+                    <View style={styles.pagination}>
+                        {slides.map((_, index) => {
+                            const isActive = index === currentIndex;
+                            return (
+                                <View
+                                    key={index}
+                                    style={[
+                                        styles.dot,
+                                        {
+                                            width: isActive ? 28 : 8,
+                                            opacity: isActive ? 1 : 0.25,
+                                        },
+                                    ]}
+                                />
+                            );
+                        })}
+                    </View>
 
-                    <TouchableOpacity onPress={handleNext} activeOpacity={0.8}>
+                    <TouchableOpacity onPress={handleNext} activeOpacity={0.85}>
                         <LinearGradient
                             colors={colors.gradients.primary}
                             style={styles.nextButton}
@@ -222,12 +211,12 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                             end={{ x: 1, y: 0 }}
                         >
                             <Text style={styles.nextButtonText}>
-                                {isLastSlide ? 'Get Started' : 'Next'}
+                                {isLastSlide ? 'Get Started' : 'Continue'}
                             </Text>
                             <Ionicons
                                 name={isLastSlide ? 'checkmark' : 'arrow-forward'}
                                 size={20}
-                                color="white"
+                                color={colors.textInverse}
                             />
                         </LinearGradient>
                     </TouchableOpacity>
@@ -247,18 +236,30 @@ const styles = StyleSheet.create({
     },
     header: {
         flexDirection: 'row',
-        justifyContent: 'flex-end',
+        justifyContent: 'space-between',
+        alignItems: 'center',
         paddingHorizontal: spacing[6],
         paddingTop: spacing[2],
     },
+    brandWordmark: {
+        fontFamily: fonts.mono,
+        fontSize: 11,
+        color: colors.textSecondary,
+        letterSpacing: 2,
+    },
     skipButton: {
         paddingVertical: spacing[2],
-        paddingHorizontal: spacing[4],
+        paddingHorizontal: spacing[3],
+        borderRadius: borderRadius.full,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
     },
     skipText: {
-        fontFamily: fonts.medium,
-        fontSize: fontSizes.md,
-        color: colors.textMuted,
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.textSecondary,
+        letterSpacing: 1,
     },
     slide: {
         width,
@@ -268,78 +269,59 @@ const styles = StyleSheet.create({
         paddingHorizontal: spacing[8],
     },
     iconContainer: {
-        width: 180,
-        height: 180,
+        width: 220,
+        height: 220,
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: spacing[12],
+        marginBottom: spacing[10],
     },
-    iconGradient: {
-        width: 140,
-        height: 140,
-        borderRadius: 40,
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: colors.primary,
-        shadowOffset: { width: 0, height: 20 },
-        shadowOpacity: 0.4,
-        shadowRadius: 30,
-        elevation: 20,
-    },
-    iconInner: {
-        width: 120,
-        height: 120,
-        borderRadius: 35,
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    decorCircle: {
+    decorRingOuter: {
         position: 'absolute',
-        borderRadius: 100,
+        width: 210,
+        height: 210,
+        borderRadius: 105,
         borderWidth: 1,
-        borderColor: colors.primaryMuted,
     },
-    decorCircle1: {
-        width: 200,
-        height: 200,
-        opacity: 0.3,
+    decorRingInner: {
+        position: 'absolute',
+        width: 164,
+        height: 164,
+        borderRadius: 82,
+        borderWidth: 1,
     },
-    decorCircle2: {
-        width: 260,
-        height: 260,
-        opacity: 0.2,
-    },
-    decorCircle3: {
-        width: 320,
-        height: 320,
-        opacity: 0.1,
+    emblemCard: {
+        width: 116,
+        height: 116,
+        borderRadius: 34,
+        backgroundColor: colors.surface,
+        borderWidth: 1.5,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     textContainer: {
         alignItems: 'center',
-        paddingHorizontal: spacing[4],
+        paddingHorizontal: spacing[2],
     },
     subtitle: {
-        fontFamily: fonts.medium,
-        fontSize: fontSizes.sm,
-        color: colors.primary,
-        textTransform: 'uppercase',
-        letterSpacing: 2,
-        marginBottom: spacing[2],
+        fontFamily: fonts.mono,
+        fontSize: 11,
+        letterSpacing: 1.6,
+        marginBottom: spacing[3],
     },
     title: {
-        fontFamily: fonts.bold,
+        fontFamily: fonts.displayBold,
         fontSize: fontSizes['4xl'],
         color: colors.textPrimary,
         textAlign: 'center',
+        letterSpacing: -0.6,
         marginBottom: spacing[4],
     },
     description: {
         fontFamily: fonts.regular,
-        fontSize: fontSizes.lg,
+        fontSize: fontSizes.md,
         color: colors.textSecondary,
         textAlign: 'center',
-        lineHeight: 28,
+        lineHeight: 24,
     },
     bottomSection: {
         paddingHorizontal: spacing[6],
@@ -353,8 +335,8 @@ const styles = StyleSheet.create({
         gap: spacing[2],
     },
     dot: {
-        height: 8,
-        borderRadius: 4,
+        height: 6,
+        borderRadius: 3,
         backgroundColor: colors.primary,
     },
     nextButton: {
@@ -367,8 +349,8 @@ const styles = StyleSheet.create({
         gap: spacing[2],
     },
     nextButtonText: {
-        fontFamily: fonts.semiBold,
+        fontFamily: fonts.bold,
         fontSize: fontSizes.lg,
-        color: 'white',
+        color: colors.textInverse,
     },
 });

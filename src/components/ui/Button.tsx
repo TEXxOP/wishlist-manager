@@ -70,13 +70,20 @@ export const Button: React.FC<ButtonProps> = ({
 
     const sizeStyles = sizeStyleMap[size];
     const isGradient = variant === 'primary' || variant === 'success';
+    const isDarkText = variant === 'primary' || variant === 'success';
 
     const content = (
         <>
             {loading ? (
                 <ActivityIndicator
                     size="small"
-                    color={variant === 'outline' || variant === 'ghost' ? colors.primary : colors.textPrimary}
+                    color={
+                        isDarkText
+                            ? colors.textInverse
+                            : variant === 'outline' || variant === 'ghost'
+                                ? colors.primary
+                                : colors.textPrimary
+                    }
                 />
             ) : (
                 <>
@@ -111,7 +118,7 @@ export const Button: React.FC<ButtonProps> = ({
                     activeOpacity={0.9}
                 >
                     <LinearGradient
-                        colors={variant === 'success' ? ['#10B981', '#22D3EE'] : colors.gradients.primary}
+                        colors={variant === 'success' ? colors.gradients.success : colors.gradients.primary}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={[
@@ -159,14 +166,15 @@ const styles = StyleSheet.create({
         borderRadius: borderRadius.lg,
     },
     text: {
-        fontFamily: fonts.semiBold,
+        fontFamily: fonts.bold,
         textAlign: 'center',
+        letterSpacing: 0.2,
     },
     disabled: {
-        opacity: 0.5,
+        opacity: 0.45,
     },
     textDisabled: {
-        opacity: 0.7,
+        opacity: 0.75,
     },
     fullWidth: {
         alignSelf: 'stretch',
@@ -178,7 +186,7 @@ const sizeStyleMap: Record<ButtonSize, { button: ViewStyle; text: TextStyle }> =
         button: {
             paddingVertical: spacing[2],
             paddingHorizontal: spacing[4],
-            minHeight: 36,
+            minHeight: 38,
         },
         text: {
             fontSize: fontSizes.sm,
@@ -188,7 +196,7 @@ const sizeStyleMap: Record<ButtonSize, { button: ViewStyle; text: TextStyle }> =
         button: {
             paddingVertical: spacing[3],
             paddingHorizontal: spacing[5],
-            minHeight: 48,
+            minHeight: 50,
         },
         text: {
             fontSize: fontSizes.md,
@@ -213,12 +221,12 @@ const variantStyles: Record<ButtonVariant, ViewStyle> = {
     secondary: {
         backgroundColor: colors.surfaceLight,
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: colors.borderLight,
     },
     outline: {
-        backgroundColor: 'transparent',
+        backgroundColor: 'rgba(200, 241, 53, 0.04)',
         borderWidth: 1.5,
-        borderColor: colors.primary,
+        borderColor: colors.borderLight,
     },
     ghost: {
         backgroundColor: 'transparent',
@@ -233,19 +241,19 @@ const variantStyles: Record<ButtonVariant, ViewStyle> = {
 
 const variantTextStyles: Record<ButtonVariant, TextStyle> = {
     primary: {
-        color: colors.textPrimary,
+        color: colors.textInverse,
     },
     secondary: {
         color: colors.textPrimary,
     },
     outline: {
-        color: colors.primary,
+        color: colors.textPrimary,
     },
     ghost: {
         color: colors.primary,
     },
     success: {
-        color: colors.textPrimary,
+        color: colors.textInverse,
     },
     danger: {
         color: colors.textPrimary,

@@ -21,7 +21,7 @@ interface GlassCardProps {
 export const GlassCard: React.FC<GlassCardProps> = ({
     children,
     style,
-    intensity = 25,
+    intensity = 28,
     variant = 'default',
     borderGradient = false,
 }) => {
@@ -42,7 +42,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
     if (borderGradient) {
         return (
             <LinearGradient
-                colors={['rgba(99, 102, 241, 0.3)', 'rgba(34, 211, 238, 0.1)']}
+                colors={['rgba(200, 241, 53, 0.35)', 'rgba(232, 155, 60, 0.14)']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.gradientBorder}
@@ -58,7 +58,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
 interface CardProps {
     children: React.ReactNode;
     style?: StyleProp<ViewStyle>;
-    variant?: 'default' | 'surface' | 'surfaceLight' | 'transparent';
+    variant?: 'default' | 'surface' | 'surfaceLight' | 'transparent' | 'editorial';
     padding?: 'none' | 'sm' | 'md' | 'lg';
 }
 
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
     blurContainer: {
         borderRadius: borderRadius.xl,
         overflow: 'hidden',
-        backgroundColor: 'rgba(20, 27, 45, 0.7)',
+        backgroundColor: 'rgba(21, 20, 18, 0.78)',
         borderWidth: 1,
         borderColor: colors.border,
     },
@@ -114,6 +114,11 @@ const styles = StyleSheet.create({
     },
     surfaceLight: {
         backgroundColor: colors.surfaceLight,
+    },
+    editorial: {
+        backgroundColor: colors.surface,
+        borderColor: colors.borderLight,
+        ...shadows.sm,
     },
     transparent: {
         backgroundColor: 'transparent',

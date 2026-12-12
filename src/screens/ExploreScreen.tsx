@@ -12,8 +12,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { Card } from '../components/ui/Card';
 import { StoreBadge } from '../components/ui/Badge';
 import { colors } from '../theme/colors';
@@ -24,11 +26,10 @@ import { RootStackParamList } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-// Mock trending products
 const trendingProducts = [
     {
         id: '101',
-        name: 'Apple AirPods Pro 2nd Gen',
+        name: 'Apple AirPods Pro (2nd Gen)',
         imageUrl: 'https://images.unsplash.com/photo-1588423771073-b8903fbb85b5?w=400&h=400&fit=crop',
         store: 'amazon' as const,
         currentPrice: 24900,
@@ -38,7 +39,7 @@ const trendingProducts = [
     },
     {
         id: '102',
-        name: 'Samsung Galaxy S24 Ultra',
+        name: 'Samsung Galaxy S24 Ultra 5G',
         imageUrl: 'https://images.unsplash.com/photo-1610945265064-0e34e5519bbf?w=400&h=400&fit=crop',
         store: 'flipkart' as const,
         currentPrice: 129999,
@@ -58,25 +59,33 @@ const trendingProducts = [
     },
 ];
 
-// Mock deals
 const topDeals = [
     {
         id: 'd1',
         title: 'Amazon Great Indian Festival',
-        subtitle: 'Up to 80% off on electronics',
+        subtitle: 'Up to 80% off flagship electronics',
         imageUrl: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=800&h=400&fit=crop',
         store: 'amazon' as const,
-        endsIn: '2 days',
+        endsIn: '2D LEFT',
     },
     {
         id: 'd2',
         title: 'Flipkart Big Billion Days',
-        subtitle: 'Biggest sale of the year',
+        subtitle: 'Annual smartphone & laptop markdowns',
         imageUrl: 'https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=800&h=400&fit=crop',
         store: 'flipkart' as const,
-        endsIn: '5 days',
+        endsIn: '5D LEFT',
     },
 ];
+
+const categories = [
+    { icon: 'phone-portrait-outline', name: 'Mobiles', color: colors.primary },
+    { icon: 'laptop-outline', name: 'Laptops', color: colors.secondary },
+    { icon: 'headset-outline', name: 'Audio', color: colors.accent },
+    { icon: 'watch-outline', name: 'Watches', color: colors.warning },
+    { icon: 'shirt-outline', name: 'Fashion', color: colors.myntra },
+    { icon: 'home-outline', name: 'Home', color: colors.success },
+] as const;
 
 export const ExploreScreen: React.FC = () => {
     const navigation = useNavigation<NavigationProp>();
@@ -85,24 +94,25 @@ export const ExploreScreen: React.FC = () => {
     useEffect(() => {
         Animated.timing(fadeAnim, {
             toValue: 1,
-            duration: 400,
+            duration: 450,
             useNativeDriver: true,
         }).start();
     }, []);
 
+    const handleTrackNew = () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        navigation.navigate('AddProduct');
+    };
+
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" />
-
-            <LinearGradient
-                colors={[colors.background, '#0D1221', colors.background]}
-                style={StyleSheet.absoluteFill}
-            />
+            <AmbientBackdrop accentTop={colors.secondary} accentBottom={colors.primary} />
 
             <SafeAreaView edges={['top']}>
                 <View style={styles.header}>
-                    <Text style={styles.title}>Explore</Text>
-                    <Text style={styles.subtitle}>Discover deals & trending products</Text>
+                    <Text style={styles.eyebrow}>MARKET DISPATCH</Text>
+                    <Text style={styles.title}>Explore Deals</Text>
                 </View>
             </SafeAreaView>
 
@@ -111,29 +121,39 @@ export const ExploreScreen: React.FC = () => {
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
-                {/* Active Sales Banner */}
+                {/* Live Sale Events */}
                 <Animated.View style={{ opacity: fadeAnim }}>
-                    <Text style={styles.sectionTitle}>🔥 Active Sales</Text>
+                    <View style={styles.sectionHeader}>
+                        <Text style={styles.sectionTitle}>Live Sale Events</Text>
+                        <Text style={styles.sectionTag}>ACTIVE</Text>
+                    </View>
                     <ScrollView
                         horizontal
                         showsHorizontalScrollIndicator={false}
                         contentContainerStyle={styles.dealsScroll}
                     >
                         {topDeals.map((deal) => (
-                            <TouchableOpacity key={deal.id} style={styles.dealCard}>
+                            <TouchableOpacity
+                                key={deal.id}
+                                style={styles.dealCard}
+                                onPress={handleTrackNew}
+                                activeOpacity={0.9}
+                            >
                                 <Image source={{ uri: deal.imageUrl }} style={styles.dealImage} />
                                 <LinearGradient
-                                    colors={['transparent', 'rgba(0,0,0,0.8)']}
+                                    colors={['rgba(11,11,10,0.15)', 'rgba(11,11,10,0.92)']}
                                     style={styles.dealGradient}
                                 >
-                                    <View style={styles.dealContent}>
+                                    <View style={styles.dealTopRow}>
                                         <StoreBadge store={deal.store} size="sm" />
+                                        <View style={styles.countdownPill}>
+                                            <Ionicons name="time-outline" size={11} color={colors.textInverse} />
+                                            <Text style={styles.dealEnds}>{deal.endsIn}</Text>
+                                        </View>
+                                    </View>
+                                    <View style={styles.dealContent}>
                                         <Text style={styles.dealTitle}>{deal.title}</Text>
                                         <Text style={styles.dealSubtitle}>{deal.subtitle}</Text>
-                                        <View style={styles.dealFooter}>
-                                            <Ionicons name="time-outline" size={14} color={colors.warning} />
-                                            <Text style={styles.dealEnds}>Ends in {deal.endsIn}</Text>
-                                        </View>
                                     </View>
                                 </LinearGradient>
                             </TouchableOpacity>
@@ -144,15 +164,16 @@ export const ExploreScreen: React.FC = () => {
                 {/* Trending Products */}
                 <Animated.View style={{ opacity: fadeAnim }}>
                     <View style={styles.sectionHeader}>
-                        <Text style={styles.sectionTitle}>📈 Trending Now</Text>
-                        <TouchableOpacity>
-                            <Text style={styles.seeAll}>See all</Text>
+                        <Text style={styles.sectionTitle}>Most Tracked</Text>
+                        <TouchableOpacity onPress={handleTrackNew}>
+                            <Text style={styles.seeAll}>+ Track URL</Text>
                         </TouchableOpacity>
                     </View>
 
                     <View style={styles.trendingList}>
-                        {trendingProducts.map((product) => (
-                            <Card key={product.id} style={styles.trendingCard}>
+                        {trendingProducts.map((product, index) => (
+                            <Card key={product.id} style={styles.trendingCard} variant="editorial">
+                                <Text style={styles.rankNumber}>0{index + 1}</Text>
                                 <Image source={{ uri: product.imageUrl }} style={styles.trendingImage} />
                                 <View style={styles.trendingContent}>
                                     <StoreBadge store={product.store} size="sm" />
@@ -164,18 +185,24 @@ export const ExploreScreen: React.FC = () => {
                                             {formatPrice(product.currentPrice)}
                                         </Text>
                                         {product.discount > 0 && (
-                                            <Text style={styles.trendingDiscount}>{product.discount}% off</Text>
+                                            <View style={styles.discountChip}>
+                                                <Text style={styles.trendingDiscount}>-{product.discount}%</Text>
+                                            </View>
                                         )}
                                     </View>
                                     <View style={styles.trackingCount}>
                                         <Ionicons name="eye-outline" size={12} color={colors.textMuted} />
                                         <Text style={styles.trackingText}>
-                                            {product.trackingCount.toLocaleString()} tracking
+                                            {product.trackingCount.toLocaleString()} watchers
                                         </Text>
                                     </View>
                                 </View>
-                                <TouchableOpacity style={styles.addButton}>
-                                    <Ionicons name="add-circle" size={28} color={colors.primary} />
+                                <TouchableOpacity
+                                    style={styles.addButton}
+                                    onPress={handleTrackNew}
+                                    activeOpacity={0.8}
+                                >
+                                    <Ionicons name="add" size={20} color={colors.textInverse} />
                                 </TouchableOpacity>
                             </Card>
                         ))}
@@ -184,19 +211,20 @@ export const ExploreScreen: React.FC = () => {
 
                 {/* Categories */}
                 <Animated.View style={{ opacity: fadeAnim }}>
-                    <Text style={styles.sectionTitle}>🏷️ Browse by Category</Text>
+                    <View style={styles.sectionHeader}>
+                        <Text style={styles.sectionTitle}>Departments</Text>
+                        <Text style={styles.sectionTag}>6 CATEGORIES</Text>
+                    </View>
                     <View style={styles.categoriesGrid}>
-                        {[
-                            { icon: 'phone-portrait', name: 'Mobiles', color: '#6366F1' },
-                            { icon: 'laptop', name: 'Laptops', color: '#22D3EE' },
-                            { icon: 'headset', name: 'Audio', color: '#A855F7' },
-                            { icon: 'watch', name: 'Watches', color: '#F59E0B' },
-                            { icon: 'shirt', name: 'Fashion', color: '#EC4899' },
-                            { icon: 'home', name: 'Home', color: '#10B981' },
-                        ].map((category) => (
-                            <TouchableOpacity key={category.name} style={styles.categoryCard}>
-                                <View style={[styles.categoryIcon, { backgroundColor: `${category.color}20` }]}>
-                                    <Ionicons name={category.icon as any} size={24} color={category.color} />
+                        {categories.map((category) => (
+                            <TouchableOpacity
+                                key={category.name}
+                                style={styles.categoryCard}
+                                onPress={handleTrackNew}
+                                activeOpacity={0.8}
+                            >
+                                <View style={[styles.categoryIcon, { backgroundColor: `${category.color}18`, borderColor: `${category.color}35` }]}>
+                                    <Ionicons name={category.icon as any} size={22} color={category.color} />
                                 </View>
                                 <Text style={styles.categoryName}>{category.name}</Text>
                             </TouchableOpacity>
@@ -204,7 +232,7 @@ export const ExploreScreen: React.FC = () => {
                     </View>
                 </Animated.View>
 
-                <View style={{ height: 100 }} />
+                <View style={{ height: 115 }} />
             </ScrollView>
         </View>
     );
@@ -217,18 +245,21 @@ const styles = StyleSheet.create({
     },
     header: {
         paddingHorizontal: spacing[4],
+        paddingTop: spacing[1],
         paddingBottom: spacing[3],
     },
+    eyebrow: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.secondary,
+        letterSpacing: 1.5,
+        marginBottom: 4,
+    },
     title: {
-        fontFamily: fonts.bold,
+        fontFamily: fonts.displayBold,
         fontSize: fontSizes['3xl'],
         color: colors.textPrimary,
-    },
-    subtitle: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.sm,
-        color: colors.textMuted,
-        marginTop: spacing[1],
+        letterSpacing: -0.5,
     },
     scrollView: {
         flex: 1,
@@ -240,20 +271,24 @@ const styles = StyleSheet.create({
     sectionHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        alignItems: 'center',
+        alignItems: 'baseline',
         paddingHorizontal: spacing[4],
         marginBottom: spacing[3],
     },
     sectionTitle: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.lg,
+        fontFamily: fonts.display,
+        fontSize: fontSizes.xl,
         color: colors.textPrimary,
-        paddingHorizontal: spacing[4],
-        marginBottom: spacing[3],
+    },
+    sectionTag: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.textMuted,
+        letterSpacing: 1,
     },
     seeAll: {
-        fontFamily: fonts.medium,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: fontSizes.xs,
         color: colors.primary,
     },
     dealsScroll: {
@@ -261,48 +296,54 @@ const styles = StyleSheet.create({
         gap: spacing[3],
     },
     dealCard: {
-        width: 280,
-        height: 160,
+        width: 292,
+        height: 176,
         borderRadius: borderRadius.xl,
         overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: colors.borderLight,
     },
     dealImage: {
         width: '100%',
         height: '100%',
     },
     dealGradient: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: '70%',
-        justifyContent: 'flex-end',
-        padding: spacing[3],
+        ...StyleSheet.absoluteFillObject,
+        justifyContent: 'space-between',
+        padding: spacing[3] + 2,
+    },
+    dealTopRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    countdownPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: colors.primary,
+        paddingHorizontal: spacing[2],
+        paddingVertical: 3,
+        borderRadius: borderRadius.full,
+    },
+    dealEnds: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.textInverse,
     },
     dealContent: {
-        gap: spacing[1],
+        gap: 4,
     },
     dealTitle: {
-        fontFamily: fonts.bold,
-        fontSize: fontSizes.md,
+        fontFamily: fonts.displayBold,
+        fontSize: fontSizes.xl,
         color: colors.textPrimary,
-        marginTop: spacing[1],
+        lineHeight: fontSizes.xl * 1.15,
     },
     dealSubtitle: {
         fontFamily: fonts.regular,
         fontSize: fontSizes.sm,
         color: colors.textSecondary,
-    },
-    dealFooter: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing[1],
-        marginTop: spacing[1],
-    },
-    dealEnds: {
-        fontFamily: fonts.medium,
-        fontSize: fontSizes.xs,
-        color: colors.warning,
     },
     trendingList: {
         paddingHorizontal: spacing[4],
@@ -310,19 +351,27 @@ const styles = StyleSheet.create({
     },
     trendingCard: {
         flexDirection: 'row',
+        alignItems: 'center',
         padding: spacing[3],
         gap: spacing[3],
     },
+    rankNumber: {
+        fontFamily: fonts.displayItalic,
+        fontSize: fontSizes.lg,
+        color: colors.textMuted,
+        width: 24,
+        textAlign: 'center',
+    },
     trendingImage: {
-        width: 80,
-        height: 80,
+        width: 72,
+        height: 72,
         borderRadius: borderRadius.lg,
         backgroundColor: colors.surfaceLight,
     },
     trendingContent: {
         flex: 1,
         justifyContent: 'center',
-        gap: spacing[1],
+        gap: 4,
     },
     trendingName: {
         fontFamily: fonts.medium,
@@ -337,27 +386,37 @@ const styles = StyleSheet.create({
     },
     trendingPrice: {
         fontFamily: fonts.price,
-        fontSize: fontSizes.lg,
+        fontSize: fontSizes.md,
         color: colors.textPrimary,
     },
+    discountChip: {
+        backgroundColor: colors.successMuted,
+        paddingHorizontal: spacing[2],
+        paddingVertical: 2,
+        borderRadius: borderRadius.sm,
+    },
     trendingDiscount: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: 10,
         color: colors.success,
     },
     trackingCount: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: spacing[1],
+        gap: 4,
     },
     trackingText: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.xs,
+        fontFamily: fonts.mono,
+        fontSize: 10,
         color: colors.textMuted,
     },
     addButton: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        backgroundColor: colors.primary,
+        alignItems: 'center',
         justifyContent: 'center',
-        paddingLeft: spacing[2],
     },
     categoriesGrid: {
         flexDirection: 'row',
@@ -366,20 +425,26 @@ const styles = StyleSheet.create({
         gap: spacing[3],
     },
     categoryCard: {
-        width: '30%',
+        width: '30.8%',
         alignItems: 'center',
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: borderRadius.xl,
+        paddingVertical: spacing[4],
         gap: spacing[2],
     },
     categoryIcon: {
-        width: 60,
-        height: 60,
-        borderRadius: borderRadius.xl,
+        width: 48,
+        height: 48,
+        borderRadius: borderRadius.lg,
+        borderWidth: 1,
         alignItems: 'center',
         justifyContent: 'center',
     },
     categoryName: {
         fontFamily: fonts.medium,
-        fontSize: fontSizes.sm,
+        fontSize: fontSizes.xs,
         color: colors.textPrimary,
     },
 });

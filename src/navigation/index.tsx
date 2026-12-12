@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import {
     HomeScreen,
     AddProductScreen,
@@ -21,12 +22,13 @@ import { useUnreadCount } from '../store/alertsStore';
 import { useAuthStore, useIsAuthenticated } from '../store/authStore';
 import { colors } from '../theme/colors';
 import { fonts, fontSizes } from '../theme/typography';
+import { shadows } from '../theme/spacing';
 import { RootStackParamList, MainTabParamList } from '../types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-// Custom dark theme
+// Custom warm obsidian theme
 const DarkTheme = {
     ...DefaultTheme,
     dark: true,
@@ -37,29 +39,31 @@ const DarkTheme = {
         card: colors.surface,
         text: colors.textPrimary,
         border: colors.border,
-        notification: colors.error,
+        notification: colors.accent,
     },
 };
 
-// Custom tab bar
-const CustomTabBar = ({ state, descriptors, navigation }: any) => {
+// Floating editorial pill tab bar
+const CustomTabBar = ({ state, navigation }: any) => {
     const unreadCount = useUnreadCount();
 
     return (
-        <View style={styles.tabBarContainer}>
-            <BlurView intensity={80} tint="dark" style={styles.tabBarBlur}>
+        <View style={styles.tabBarContainer} pointerEvents="box-none">
+            <BlurView intensity={75} tint="dark" style={styles.tabBarBlur}>
                 <View style={styles.tabBar}>
                     {state.routes.map((route: any, index: number) => {
                         const isFocused = state.index === index;
 
-                        const iconName = {
-                            Home: 'home',
+                        const iconMap: Record<string, keyof typeof Ionicons.glyphMap> = {
+                            Home: 'grid',
                             Explore: 'compass',
                             Alerts: 'notifications',
-                            Settings: 'settings',
-                        }[route.name] as keyof typeof Ionicons.glyphMap;
+                            Settings: 'options',
+                        };
+                        const iconName = iconMap[route.name as string] ?? 'grid';
 
                         const onPress = () => {
+                            Haptics.selectionAsync();
                             const event = navigation.emit({
                                 type: 'tabPress',
                                 target: route.key,
@@ -72,7 +76,12 @@ const CustomTabBar = ({ state, descriptors, navigation }: any) => {
                         };
 
                         return (
-                            <View key={route.key} style={styles.tabItem}>
+                            <TouchableOpacity
+                                key={route.key}
+                                onPress={onPress}
+                                activeOpacity={0.75}
+                                style={styles.tabItem}
+                            >
                                 <View
                                     style={[
                                         styles.tabButton,
@@ -81,9 +90,8 @@ const CustomTabBar = ({ state, descriptors, navigation }: any) => {
                                 >
                                     <Ionicons
                                         name={isFocused ? iconName : (`${iconName}-outline` as any)}
-                                        size={24}
+                                        size={21}
                                         color={isFocused ? colors.primary : colors.textMuted}
-                                        onPress={onPress}
                                     />
                                     {route.name === 'Alerts' && unreadCount > 0 && (
                                         <View style={styles.badge}>
@@ -98,11 +106,10 @@ const CustomTabBar = ({ state, descriptors, navigation }: any) => {
                                         styles.tabLabel,
                                         isFocused && styles.tabLabelActive,
                                     ]}
-                                    onPress={onPress}
                                 >
                                     {route.name}
                                 </Text>
-                            </View>
+                            </TouchableOpacity>
                         );
                     })}
                 </View>
@@ -136,11 +143,9 @@ export const Navigation = () => {
     const checkAuth = useAuthStore((state) => state.checkAuth);
 
     useEffect(() => {
-        // Check if stored token is still valid
         checkAuth();
     }, []);
 
-    // Show onboarding first, then auth, then main app
     const getInitialScreens = () => {
         if (!hasCompletedOnboarding) {
             return (
@@ -210,19 +215,20 @@ const styles = StyleSheet.create({
         bottom: 0,
         left: 0,
         right: 0,
-        paddingBottom: Platform.OS === 'ios' ? 20 : 10,
+        paddingBottom: Platform.OS === 'ios' ? 22 : 12,
         paddingHorizontal: 16,
     },
     tabBarBlur: {
-        borderRadius: 24,
+        borderRadius: 26,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: colors.borderLight,
+        ...shadows.lg,
     },
     tabBar: {
         flexDirection: 'row',
-        backgroundColor: 'rgba(20, 27, 45, 0.9)',
-        paddingVertical: 12,
+        backgroundColor: 'rgba(21, 20, 18, 0.90)',
+        paddingVertical: 10,
         paddingHorizontal: 8,
     },
     tabItem: {
@@ -231,39 +237,43 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     tabButton: {
-        width: 48,
-        height: 32,
+        width: 50,
+        height: 30,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 16,
+        borderRadius: 15,
         position: 'relative',
     },
     tabButtonActive: {
         backgroundColor: colors.primaryMuted,
+        borderWidth: 1,
+        borderColor: colors.borderFocus,
     },
     badge: {
         position: 'absolute',
         top: -4,
-        right: -4,
-        backgroundColor: colors.error,
-        borderRadius: 10,
-        minWidth: 18,
-        height: 18,
+        right: -2,
+        backgroundColor: colors.accent,
+        borderRadius: 9,
+        minWidth: 17,
+        height: 17,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 4,
     },
     badgeText: {
-        fontFamily: fonts.bold,
-        fontSize: 10,
-        color: colors.textPrimary,
+        fontFamily: fonts.price,
+        fontSize: 9,
+        color: colors.textInverse,
     },
     tabLabel: {
         fontFamily: fonts.medium,
-        fontSize: fontSizes.xs,
+        fontSize: 10,
         color: colors.textMuted,
+        letterSpacing: 0.3,
     },
     tabLabelActive: {
+        fontFamily: fonts.semiBold,
         color: colors.primary,
     },
 });

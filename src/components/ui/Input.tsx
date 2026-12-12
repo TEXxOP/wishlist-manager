@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
     View,
     TextInput,
@@ -7,12 +7,11 @@ import {
     ViewStyle,
     TextInputProps,
     TouchableOpacity,
-    Animated,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
-import { borderRadius, spacing, durations } from '../../theme/spacing';
+import { borderRadius, spacing } from '../../theme/spacing';
 import { fonts, fontSizes } from '../../theme/typography';
 
 interface InputProps extends TextInputProps {
@@ -60,11 +59,13 @@ export const Input: React.FC<InputProps> = ({
         <View style={[styles.container, containerStyle]}>
             {label && <Text style={styles.label}>{label}</Text>}
 
-            <View style={[
-                styles.inputContainer,
-                isFocused && styles.inputContainerFocused,
-                error && styles.inputContainerError,
-            ]}>
+            <View
+                style={[
+                    styles.inputContainer,
+                    isFocused && styles.inputContainerFocused,
+                    error && styles.inputContainerError,
+                ]}
+            >
                 {leftIcon && <View style={styles.leftIcon}>{leftIcon}</View>}
 
                 <TextInput
@@ -81,8 +82,9 @@ export const Input: React.FC<InputProps> = ({
                 />
 
                 {showPasteButton && !rightIcon && (
-                    <TouchableOpacity onPress={handlePaste} style={styles.pasteButton}>
-                        <Ionicons name="clipboard-outline" size={20} color={colors.primary} />
+                    <TouchableOpacity onPress={handlePaste} style={styles.pastePill} activeOpacity={0.75}>
+                        <Ionicons name="clipboard-outline" size={14} color={colors.primary} />
+                        <Text style={styles.pasteText}>PASTE</Text>
                     </TouchableOpacity>
                 )}
 
@@ -107,11 +109,11 @@ export const SearchInput: React.FC<SearchInputProps> = ({
 }) => {
     return (
         <Input
-            leftIcon={<Ionicons name="search" size={20} color={colors.textMuted} />}
+            leftIcon={<Ionicons name="search" size={18} color={colors.textMuted} />}
             rightIcon={
                 value ? (
-                    <TouchableOpacity onPress={onClear}>
-                        <Ionicons name="close-circle" size={20} color={colors.textMuted} />
+                    <TouchableOpacity onPress={onClear} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                        <Ionicons name="close-circle" size={18} color={colors.textMuted} />
                     </TouchableOpacity>
                 ) : undefined
             }
@@ -126,9 +128,11 @@ const styles = StyleSheet.create({
         marginBottom: spacing[4],
     },
     label: {
-        fontFamily: fonts.medium,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: fontSizes.xs,
         color: colors.textSecondary,
+        textTransform: 'uppercase',
+        letterSpacing: 1,
         marginBottom: spacing[2],
     },
     inputContainer: {
@@ -136,11 +140,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         backgroundColor: colors.surface,
         borderRadius: borderRadius.lg,
-        borderWidth: 1.5,
-        borderColor: colors.border,
+        borderWidth: 1,
+        borderColor: colors.borderLight,
     },
     inputContainerFocused: {
         borderColor: colors.primary,
+        backgroundColor: colors.surfaceLight,
     },
     inputContainerError: {
         borderColor: colors.error,
@@ -165,9 +170,23 @@ const styles = StyleSheet.create({
     rightIcon: {
         paddingRight: spacing[4],
     },
-    pasteButton: {
-        padding: spacing[3],
-        paddingRight: spacing[4],
+    pastePill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: colors.primaryMuted,
+        borderWidth: 1,
+        borderColor: colors.borderFocus,
+        borderRadius: borderRadius.md,
+        paddingHorizontal: spacing[2] + 2,
+        paddingVertical: spacing[1] + 2,
+        marginRight: spacing[3],
+    },
+    pasteText: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.primary,
+        letterSpacing: 0.8,
     },
     error: {
         fontFamily: fonts.regular,

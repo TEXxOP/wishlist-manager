@@ -1,68 +1,68 @@
-// Premium Dark Theme Colors
+// Editorial Ledger Theme — Warm Obsidian & Signal Chartreuse
 export const colors = {
   // Backgrounds
-  background: '#0A0E1A',
-  surface: '#141B2D',
-  surfaceLight: '#1E2742',
-  surfaceHighlight: '#263354',
-  
-  // Primary palette - Indigo
-  primary: '#6366F1',
-  primaryLight: '#818CF8',
-  primaryDark: '#4F46E5',
-  primaryMuted: 'rgba(99, 102, 241, 0.15)',
-  
-  // Secondary palette - Cyan
-  secondary: '#22D3EE',
-  secondaryLight: '#67E8F9',
-  secondaryDark: '#06B6D4',
-  secondaryMuted: 'rgba(34, 211, 238, 0.15)',
-  
-  // Accent - Purple gradient support
-  accent: '#A855F7',
-  accentLight: '#C084FC',
-  
+  background: '#0B0B0A',
+  surface: '#151412',
+  surfaceLight: '#1F1D19',
+  surfaceHighlight: '#2A2721',
+
+  // Primary palette - Signal Chartreuse
+  primary: '#C8F135',
+  primaryLight: '#D8F76A',
+  primaryDark: '#9EC819',
+  primaryMuted: 'rgba(200, 241, 53, 0.14)',
+
+  // Secondary palette - Burnished Amber
+  secondary: '#E89B3C',
+  secondaryLight: '#F4B86A',
+  secondaryDark: '#C97B1E',
+  secondaryMuted: 'rgba(232, 155, 60, 0.14)',
+
+  // Accent - Warm Terracotta
+  accent: '#F9735B',
+  accentLight: '#FB9A88',
+
   // Semantic colors
-  success: '#10B981',
-  successLight: '#34D399',
-  successMuted: 'rgba(16, 185, 129, 0.15)',
-  
-  warning: '#F59E0B',
-  warningLight: '#FBBF24',
-  warningMuted: 'rgba(245, 158, 11, 0.15)',
-  
-  error: '#EF4444',
-  errorLight: '#F87171',
-  errorMuted: 'rgba(239, 68, 68, 0.15)',
-  
+  success: '#34D399',
+  successLight: '#6EE7B7',
+  successMuted: 'rgba(52, 211, 153, 0.14)',
+
+  warning: '#FBBF24',
+  warningLight: '#FDE68A',
+  warningMuted: 'rgba(251, 191, 36, 0.14)',
+
+  error: '#F87171',
+  errorLight: '#FCA5A5',
+  errorMuted: 'rgba(248, 113, 113, 0.14)',
+
   // Text colors
-  textPrimary: '#F8FAFC',
-  textSecondary: '#94A3B8',
-  textMuted: '#64748B',
-  textInverse: '#0F172A',
-  
+  textPrimary: '#F5F0E6',
+  textSecondary: '#B3AA99',
+  textMuted: '#756E62',
+  textInverse: '#0B0B0A',
+
   // Border colors
-  border: 'rgba(255, 255, 255, 0.08)',
-  borderLight: 'rgba(255, 255, 255, 0.12)',
-  borderFocus: 'rgba(99, 102, 241, 0.5)',
-  
+  border: 'rgba(245, 240, 230, 0.09)',
+  borderLight: 'rgba(245, 240, 230, 0.16)',
+  borderFocus: 'rgba(200, 241, 53, 0.55)',
+
   // Overlay colors
-  overlay: 'rgba(0, 0, 0, 0.5)',
-  overlayLight: 'rgba(0, 0, 0, 0.3)',
-  
+  overlay: 'rgba(11, 11, 10, 0.72)',
+  overlayLight: 'rgba(11, 11, 10, 0.42)',
+
   // Store brand colors
-  amazon: '#FF9900',
-  flipkart: '#2874F0',
-  myntra: '#FF3F6C',
-  
+  amazon: '#F59E0B',
+  flipkart: '#4F8BFF',
+  myntra: '#FF4D79',
+
   // Gradients (as arrays for LinearGradient)
   gradients: {
-    primary: ['#6366F1', '#A855F7'],
-    secondary: ['#22D3EE', '#6366F1'],
-    success: ['#10B981', '#22D3EE'],
-    surface: ['rgba(30, 39, 66, 0.8)', 'rgba(20, 27, 45, 0.9)'],
-    card: ['rgba(30, 39, 66, 0.6)', 'rgba(20, 27, 45, 0.8)'],
-    header: ['#0A0E1A', 'rgba(10, 14, 26, 0.8)'],
+    primary: ['#C8F135', '#9ED31D'] as const,
+    secondary: ['#E89B3C', '#F9735B'] as const,
+    success: ['#34D399', '#10B981'] as const,
+    surface: ['rgba(31, 29, 25, 0.92)', 'rgba(21, 20, 18, 0.96)'] as const,
+    card: ['rgba(31, 29, 25, 0.72)', 'rgba(21, 20, 18, 0.92)'] as const,
+    header: ['#0B0B0A', 'rgba(11, 11, 10, 0.85)'] as const,
   },
 } as const;
 

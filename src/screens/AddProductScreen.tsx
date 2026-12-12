@@ -11,12 +11,12 @@ import {
     Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Slider from '@react-native-community/slider';
 import * as Haptics from 'expo-haptics';
+import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -62,12 +62,9 @@ export const AddProductScreen: React.FC = () => {
         }
     }, [preview]);
 
-
     const detectStore = (inputUrl: string): Store | null => {
         const lowerUrl = inputUrl.toLowerCase();
-        // Amazon: amazon.in, amazon.com, amzn.in, amzn.to, a.co
         if (lowerUrl.includes('amazon') || lowerUrl.includes('amzn') || lowerUrl.includes('a.co')) return 'amazon';
-        // Flipkart: flipkart.com, fkrt.it
         if (lowerUrl.includes('flipkart') || lowerUrl.includes('fkrt.it')) return 'flipkart';
         if (lowerUrl.includes('myntra')) return 'myntra';
         return null;
@@ -90,10 +87,8 @@ export const AddProductScreen: React.FC = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
         try {
-            // Call real preview API to get product details
             const previewData = await productsApi.preview(url);
             setPreview(previewData);
-            // Set initial target price to 90% of current price
             setTargetPrice(Math.round(previewData.currentPrice * 0.9));
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch (err: any) {
@@ -112,8 +107,6 @@ export const AddProductScreen: React.FC = () => {
 
         try {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-            // Call real API to add product (scrapes and saves)
             const finalTargetPrice = alertOnAnyDrop ? undefined : targetPrice;
             await addProduct(url, finalTargetPrice);
 
@@ -134,11 +127,7 @@ export const AddProductScreen: React.FC = () => {
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" />
-
-            <LinearGradient
-                colors={[colors.background, '#0D1221', colors.background]}
-                style={StyleSheet.absoluteFill}
-            />
+            <AmbientBackdrop />
 
             <SafeAreaView style={styles.safeArea}>
                 {/* Header */}
@@ -146,10 +135,14 @@ export const AddProductScreen: React.FC = () => {
                     <TouchableOpacity
                         onPress={() => navigation.goBack()}
                         style={styles.closeButton}
+                        activeOpacity={0.8}
                     >
-                        <Ionicons name="close" size={24} color={colors.textPrimary} />
+                        <Ionicons name="close" size={20} color={colors.textPrimary} />
                     </TouchableOpacity>
-                    <Text style={styles.title}>Add Product</Text>
+                    <View style={styles.headerCenter}>
+                        <Text style={styles.eyebrow}>TRACK NEW ITEM</Text>
+                        <Text style={styles.title}>Add Product</Text>
+                    </View>
                     <View style={{ width: 40 }} />
                 </View>
 
@@ -159,11 +152,18 @@ export const AddProductScreen: React.FC = () => {
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                 >
+                    {/* Supported Store Chips */}
+                    <View style={styles.storesRow}>
+                        <StoreBadge store="amazon" size="sm" />
+                        <StoreBadge store="flipkart" size="sm" />
+                        <StoreBadge store="myntra" size="sm" />
+                    </View>
+
                     {/* URL Input */}
                     <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>Product URL</Text>
+                        <Text style={styles.sectionTitle}>01 · PRODUCT URL</Text>
                         <Input
-                            placeholder="Paste product URL from Amazon, Flipkart, or Myntra"
+                            placeholder="Paste link from Amazon, Flipkart, or Myntra"
                             value={url}
                             onChangeText={(text) => {
                                 setUrl(text);
@@ -175,7 +175,7 @@ export const AddProductScreen: React.FC = () => {
                         />
 
                         <Button
-                            title={isLoading ? 'Fetching...' : 'Fetch Product'}
+                            title={isLoading ? 'Inspecting URL...' : 'Fetch Product'}
                             onPress={handleFetchProduct}
                             loading={isLoading}
                             disabled={!url.trim() || isLoading}
@@ -187,8 +187,8 @@ export const AddProductScreen: React.FC = () => {
                     {/* Product Preview */}
                     {preview && (
                         <Animated.View style={[styles.section, { opacity: fadeAnim }]}>
-                            <Text style={styles.sectionTitle}>Product Preview</Text>
-                            <Card style={styles.previewCard}>
+                            <Text style={styles.sectionTitle}>02 · ITEM PREVIEW</Text>
+                            <Card style={styles.previewCard} variant="editorial">
                                 <Image
                                     source={{ uri: preview.imageUrl }}
                                     style={styles.previewImage}
@@ -209,14 +209,14 @@ export const AddProductScreen: React.FC = () => {
                     {/* Alert Settings */}
                     {preview && (
                         <Animated.View style={[styles.section, { opacity: fadeAnim }]}>
-                            <Text style={styles.sectionTitle}>Alert Settings</Text>
+                            <Text style={styles.sectionTitle}>03 · ALERT RULE</Text>
 
-                            <Card style={styles.settingsCard}>
+                            <Card style={styles.settingsCard} variant="editorial">
                                 <View style={styles.settingRow}>
                                     <View style={styles.settingInfo}>
                                         <Text style={styles.settingLabel}>Alert on any price drop</Text>
                                         <Text style={styles.settingHint}>
-                                            Get notified whenever the price decreases
+                                            Notify whenever the price decreases
                                         </Text>
                                     </View>
                                     <Switch
@@ -239,7 +239,7 @@ export const AddProductScreen: React.FC = () => {
                                                     {formatPrice(targetPrice)}
                                                 </Text>
                                                 <Text style={styles.discountBadge}>
-                                                    {discountPercentage}% off
+                                                    -{discountPercentage}%
                                                 </Text>
                                             </View>
                                         </View>
@@ -256,8 +256,8 @@ export const AddProductScreen: React.FC = () => {
                                         />
 
                                         <View style={styles.sliderLabels}>
-                                            <Text style={styles.sliderLabel}>50% off</Text>
-                                            <Text style={styles.sliderLabel}>Current price</Text>
+                                            <Text style={styles.sliderLabel}>50% OFF</Text>
+                                            <Text style={styles.sliderLabel}>CURRENT</Text>
                                         </View>
                                     </View>
                                 )}
@@ -269,10 +269,10 @@ export const AddProductScreen: React.FC = () => {
                     {preview && (
                         <Animated.View style={[styles.addButtonContainer, { opacity: fadeAnim }]}>
                             <Button
-                                title="Add to Wishlist"
+                                title="Start Tracking"
                                 onPress={handleAddToWishlist}
                                 fullWidth
-                                icon={<Ionicons name="heart" size={20} color="white" />}
+                                icon={<Ionicons name="checkmark-circle" size={20} color={colors.textInverse} />}
                             />
                         </Animated.View>
                     )}
@@ -302,11 +302,24 @@ const styles = StyleSheet.create({
     closeButton: {
         width: 40,
         height: 40,
+        borderRadius: 20,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.borderLight,
         alignItems: 'center',
         justifyContent: 'center',
     },
+    headerCenter: {
+        alignItems: 'center',
+    },
+    eyebrow: {
+        fontFamily: fonts.mono,
+        fontSize: 9,
+        color: colors.primary,
+        letterSpacing: 1.4,
+    },
     title: {
-        fontFamily: fonts.semiBold,
+        fontFamily: fonts.displayBold,
         fontSize: fontSizes.xl,
         color: colors.textPrimary,
     },
@@ -315,20 +328,24 @@ const styles = StyleSheet.create({
     },
     scrollContent: {
         paddingHorizontal: spacing[4],
-        gap: spacing[6],
+        paddingTop: spacing[2],
+        gap: spacing[5],
+    },
+    storesRow: {
+        flexDirection: 'row',
+        gap: spacing[2],
     },
     section: {
         gap: spacing[3],
     },
     sectionTitle: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.md,
-        color: colors.textSecondary,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.textMuted,
+        letterSpacing: 1.2,
     },
     fetchButton: {
-        marginTop: spacing[3],
+        marginTop: spacing[2],
     },
     previewCard: {
         flexDirection: 'row',
@@ -336,8 +353,8 @@ const styles = StyleSheet.create({
         gap: spacing[3],
     },
     previewImage: {
-        width: 100,
-        height: 100,
+        width: 96,
+        height: 96,
         borderRadius: borderRadius.lg,
         backgroundColor: colors.surfaceLight,
     },
@@ -350,7 +367,7 @@ const styles = StyleSheet.create({
         fontFamily: fonts.medium,
         fontSize: fontSizes.md,
         color: colors.textPrimary,
-        lineHeight: fontSizes.md * 1.4,
+        lineHeight: fontSizes.md * 1.35,
     },
     previewPrice: {
         fontFamily: fonts.price,
@@ -376,7 +393,7 @@ const styles = StyleSheet.create({
     },
     settingHint: {
         fontFamily: fonts.regular,
-        fontSize: fontSizes.sm,
+        fontSize: fontSizes.xs,
         color: colors.textMuted,
         marginTop: 2,
     },
@@ -403,12 +420,12 @@ const styles = StyleSheet.create({
         color: colors.primary,
     },
     discountBadge: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: fontSizes.xs,
         color: colors.success,
         backgroundColor: colors.successMuted,
         paddingHorizontal: spacing[2],
-        paddingVertical: 2,
+        paddingVertical: 3,
         borderRadius: borderRadius.sm,
     },
     slider: {
@@ -421,11 +438,11 @@ const styles = StyleSheet.create({
         marginTop: -spacing[2],
     },
     sliderLabel: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.xs,
+        fontFamily: fonts.mono,
+        fontSize: 10,
         color: colors.textMuted,
     },
     addButtonContainer: {
-        marginTop: spacing[2],
+        marginTop: spacing[1],
     },
 });

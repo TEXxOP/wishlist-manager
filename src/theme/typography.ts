@@ -1,14 +1,20 @@
-import { TextStyle, Platform } from 'react-native';
+import { TextStyle } from 'react-native';
 
-// Font families - using system fonts as fallback
-// In production, load Inter and Space Grotesk via expo-font
+// Editorial font pairing:
+// - Display: Fraunces (warm editorial serif)
+// - Body / UI: DM Sans (crisp geometric-humanist sans)
+// - Price / Metrics: JetBrains Mono (tabular precision monospace)
 export const fonts = {
-    regular: Platform.select({ ios: 'System', android: 'Roboto', default: 'System' }),
-    medium: Platform.select({ ios: 'System', android: 'Roboto', default: 'System' }),
-    semiBold: Platform.select({ ios: 'System', android: 'Roboto', default: 'System' }),
-    bold: Platform.select({ ios: 'System', android: 'Roboto', default: 'System' }),
-    price: Platform.select({ ios: 'System', android: 'Roboto', default: 'System' }),
-    priceMedium: Platform.select({ ios: 'System', android: 'Roboto', default: 'System' }),
+    display: 'Fraunces_600SemiBold',
+    displayBold: 'Fraunces_700Bold',
+    displayItalic: 'Fraunces_600SemiBold_Italic',
+    regular: 'DMSans_400Regular',
+    medium: 'DMSans_500Medium',
+    semiBold: 'DMSans_600SemiBold',
+    bold: 'DMSans_700Bold',
+    price: 'JetBrainsMono_700Bold',
+    priceMedium: 'JetBrainsMono_500Medium',
+    mono: 'JetBrainsMono_500Medium',
 } as const;
 
 // Font sizes
@@ -26,7 +32,7 @@ export const fontSizes = {
 
 // Line heights
 export const lineHeights = {
-    tight: 1.1,
+    tight: 1.12,
     normal: 1.4,
     relaxed: 1.6,
 } as const;
@@ -35,19 +41,22 @@ export const lineHeights = {
 export const textStyles: Record<string, TextStyle> = {
     // Headings
     h1: {
-        fontFamily: fonts.bold,
+        fontFamily: fonts.displayBold,
         fontSize: fontSizes['4xl'],
         lineHeight: fontSizes['4xl'] * lineHeights.tight,
+        letterSpacing: -0.6,
     },
     h2: {
-        fontFamily: fonts.bold,
+        fontFamily: fonts.displayBold,
         fontSize: fontSizes['3xl'],
         lineHeight: fontSizes['3xl'] * lineHeights.tight,
+        letterSpacing: -0.4,
     },
     h3: {
-        fontFamily: fonts.semiBold,
+        fontFamily: fonts.display,
         fontSize: fontSizes['2xl'],
         lineHeight: fontSizes['2xl'] * lineHeights.tight,
+        letterSpacing: -0.3,
     },
     h4: {
         fontFamily: fonts.semiBold,
@@ -79,11 +88,11 @@ export const textStyles: Record<string, TextStyle> = {
         lineHeight: fontSizes.sm * lineHeights.normal,
     },
     labelSmall: {
-        fontFamily: fonts.medium,
+        fontFamily: fonts.mono,
         fontSize: fontSizes.xs,
         lineHeight: fontSizes.xs * lineHeights.normal,
         textTransform: 'uppercase',
-        letterSpacing: 0.5,
+        letterSpacing: 1.1,
     },
 
     // Prices
@@ -91,11 +100,13 @@ export const textStyles: Record<string, TextStyle> = {
         fontFamily: fonts.price,
         fontSize: fontSizes['3xl'],
         lineHeight: fontSizes['3xl'] * lineHeights.tight,
+        letterSpacing: -0.5,
     },
     priceLarge: {
         fontFamily: fonts.price,
         fontSize: fontSizes['2xl'],
         lineHeight: fontSizes['2xl'] * lineHeights.tight,
+        letterSpacing: -0.4,
     },
     price: {
         fontFamily: fonts.priceMedium,
@@ -110,7 +121,7 @@ export const textStyles: Record<string, TextStyle> = {
 
     // Special
     button: {
-        fontFamily: fonts.semiBold,
+        fontFamily: fonts.bold,
         fontSize: fontSizes.md,
         lineHeight: fontSizes.md * lineHeights.normal,
     },

@@ -11,11 +11,12 @@ import {
     Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import { useSettingsStore } from '../store/settingsStore';
+import { useAuthStore } from '../store/authStore';
+import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { Card } from '../components/ui/Card';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
@@ -44,8 +45,8 @@ const SettingRow: React.FC<SettingRowProps> = ({
 }) => {
     const content = (
         <View style={styles.settingRow}>
-            <View style={[styles.settingIcon, { backgroundColor: `${iconColor}15` }]}>
-                <Ionicons name={icon} size={20} color={iconColor} />
+            <View style={[styles.settingIcon, { backgroundColor: `${iconColor}16`, borderColor: `${iconColor}30` }]}>
+                <Ionicons name={icon} size={18} color={iconColor} />
             </View>
             <View style={styles.settingContent}>
                 <Text style={styles.settingTitle}>{title}</Text>
@@ -63,7 +64,7 @@ const SettingRow: React.FC<SettingRowProps> = ({
                 />
             )}
             {showArrow && (
-                <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
             )}
         </View>
     );
@@ -82,6 +83,7 @@ const SettingRow: React.FC<SettingRowProps> = ({
 export const SettingsScreen: React.FC = () => {
     const navigation = useNavigation();
     const { settings, updateNotificationSetting } = useSettingsStore();
+    const { user, logout } = useAuthStore();
     const fadeAnim = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
@@ -101,17 +103,21 @@ export const SettingsScreen: React.FC = () => {
         Linking.openURL('mailto:support@pricetracker.app?subject=Feedback');
     };
 
+    const handleAuthAction = () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        logout();
+    };
+
+    const userInitial = user?.name ? user.name.trim().charAt(0).toUpperCase() : null;
+
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" />
-
-            <LinearGradient
-                colors={[colors.background, '#0D1221', colors.background]}
-                style={StyleSheet.absoluteFill}
-            />
+            <AmbientBackdrop />
 
             <SafeAreaView edges={['top']}>
                 <View style={styles.header}>
+                    <Text style={styles.eyebrow}>ACCOUNT & PREFERENCES</Text>
                     <Text style={styles.title}>Settings</Text>
                 </View>
             </SafeAreaView>
@@ -121,34 +127,43 @@ export const SettingsScreen: React.FC = () => {
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
-                {/* Profile Section */}
+                {/* Account Dossier */}
                 <Animated.View style={{ opacity: fadeAnim }}>
-                    <Card style={styles.profileCard}>
-                        <LinearGradient
-                            colors={colors.gradients.primary}
-                            style={styles.profileAvatar}
-                        >
-                            <Ionicons name="person" size={32} color="white" />
-                        </LinearGradient>
-                        <View style={styles.profileInfo}>
-                            <Text style={styles.profileName}>Guest User</Text>
-                            <Text style={styles.profileEmail}>Sign in for cloud sync</Text>
+                    <Card style={styles.profileCard} variant="editorial">
+                        <View style={styles.profileAvatar}>
+                            {userInitial ? (
+                                <Text style={styles.profileInitial}>{userInitial}</Text>
+                            ) : (
+                                <Ionicons name="person-outline" size={26} color={colors.primary} />
+                            )}
                         </View>
-                        <TouchableOpacity style={styles.signInButton}>
-                            <Text style={styles.signInText}>Sign In</Text>
+                        <View style={styles.profileInfo}>
+                            <Text style={styles.profileName}>{user?.name || 'Guest Session'}</Text>
+                            <Text style={styles.profileEmail}>
+                                {user?.email || 'Sign in to sync across devices'}
+                            </Text>
+                        </View>
+                        <TouchableOpacity
+                            style={user ? styles.signOutButton : styles.signInButton}
+                            onPress={handleAuthAction}
+                            activeOpacity={0.8}
+                        >
+                            <Text style={user ? styles.signOutText : styles.signInText}>
+                                {user ? 'Sign Out' : 'Sign In'}
+                            </Text>
                         </TouchableOpacity>
                     </Card>
                 </Animated.View>
 
                 {/* Notifications */}
                 <Animated.View style={{ opacity: fadeAnim }}>
-                    <Text style={styles.sectionTitle}>Notifications</Text>
-                    <Card style={styles.settingsCard}>
+                    <Text style={styles.sectionTitle}>NOTIFICATIONS</Text>
+                    <Card style={styles.settingsCard} variant="editorial">
                         <SettingRow
                             icon="trending-down"
                             iconColor={colors.success}
                             title="Price Drop Alerts"
-                            subtitle="Get notified when prices drop"
+                            subtitle="Notify whenever tracked prices drop"
                             value={settings.notifications.priceDrop}
                             onValueChange={(value) => updateNotificationSetting('priceDrop', value)}
                         />
@@ -157,7 +172,7 @@ export const SettingsScreen: React.FC = () => {
                             icon="flag"
                             iconColor={colors.primary}
                             title="Target Price Alerts"
-                            subtitle="Alert when price reaches your target"
+                            subtitle="Alert when price reaches your threshold"
                             value={settings.notifications.targetReached}
                             onValueChange={(value) => updateNotificationSetting('targetReached', value)}
                         />
@@ -166,7 +181,7 @@ export const SettingsScreen: React.FC = () => {
                             icon="flash"
                             iconColor={colors.warning}
                             title="Deal Alerts"
-                            subtitle="Flash sales and special offers"
+                            subtitle="Flash sales and major price events"
                             value={settings.notifications.dealAlerts}
                             onValueChange={(value) => updateNotificationSetting('dealAlerts', value)}
                         />
@@ -175,7 +190,7 @@ export const SettingsScreen: React.FC = () => {
                             icon="mail"
                             iconColor={colors.secondary}
                             title="Daily Digest"
-                            subtitle="Daily summary of price changes"
+                            subtitle="Summary of daily price movements"
                             value={settings.notifications.dailyDigest}
                             onValueChange={(value) => updateNotificationSetting('dailyDigest', value)}
                         />
@@ -184,8 +199,8 @@ export const SettingsScreen: React.FC = () => {
 
                 {/* Supported Stores */}
                 <Animated.View style={{ opacity: fadeAnim }}>
-                    <Text style={styles.sectionTitle}>Supported Stores</Text>
-                    <Card style={styles.settingsCard}>
+                    <Text style={styles.sectionTitle}>SUPPORTED RETAILERS</Text>
+                    <Card style={styles.settingsCard} variant="editorial">
                         <SettingRow
                             icon="logo-amazon"
                             iconColor={colors.amazon}
@@ -195,53 +210,53 @@ export const SettingsScreen: React.FC = () => {
                         />
                         <View style={styles.divider} />
                         <View style={styles.settingRow}>
-                            <View style={[styles.settingIcon, { backgroundColor: `${colors.flipkart}15` }]}>
+                            <View style={[styles.settingIcon, { backgroundColor: `${colors.flipkart}16`, borderColor: `${colors.flipkart}30` }]}>
                                 <Text style={[styles.storeInitial, { color: colors.flipkart }]}>F</Text>
                             </View>
                             <View style={styles.settingContent}>
                                 <Text style={styles.settingTitle}>Flipkart</Text>
                                 <Text style={styles.settingSubtitle}>flipkart.com</Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+                            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
                         </View>
                         <View style={styles.divider} />
                         <View style={styles.settingRow}>
-                            <View style={[styles.settingIcon, { backgroundColor: `${colors.myntra}15` }]}>
+                            <View style={[styles.settingIcon, { backgroundColor: `${colors.myntra}16`, borderColor: `${colors.myntra}30` }]}>
                                 <Text style={[styles.storeInitial, { color: colors.myntra }]}>M</Text>
                             </View>
                             <View style={styles.settingContent}>
                                 <Text style={styles.settingTitle}>Myntra</Text>
                                 <Text style={styles.settingSubtitle}>myntra.com</Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+                            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
                         </View>
                     </Card>
                 </Animated.View>
 
                 {/* About */}
                 <Animated.View style={{ opacity: fadeAnim }}>
-                    <Text style={styles.sectionTitle}>About</Text>
-                    <Card style={styles.settingsCard}>
+                    <Text style={styles.sectionTitle}>ABOUT</Text>
+                    <Card style={styles.settingsCard} variant="editorial">
                         <SettingRow
-                            icon="star"
+                            icon="star-outline"
                             iconColor={colors.warning}
-                            title="Rate Us"
-                            subtitle="Love the app? Leave a review"
+                            title="Rate PriceTracker"
+                            subtitle="Share your feedback on the store"
                             onPress={handleRateApp}
                             showArrow
                         />
                         <View style={styles.divider} />
                         <SettingRow
-                            icon="chatbubble"
+                            icon="chatbubble-outline"
                             iconColor={colors.secondary}
                             title="Send Feedback"
-                            subtitle="Help us improve"
+                            subtitle="Report issues or suggest retailers"
                             onPress={handleFeedback}
                             showArrow
                         />
                         <View style={styles.divider} />
                         <SettingRow
-                            icon="document-text"
+                            icon="document-text-outline"
                             iconColor={colors.textSecondary}
                             title="Privacy Policy"
                             onPress={() => (navigation as any).navigate('PrivacyPolicy')}
@@ -249,7 +264,7 @@ export const SettingsScreen: React.FC = () => {
                         />
                         <View style={styles.divider} />
                         <SettingRow
-                            icon="information-circle"
+                            icon="information-circle-outline"
                             iconColor={colors.textSecondary}
                             title="Version"
                             subtitle="1.0.0"
@@ -259,11 +274,11 @@ export const SettingsScreen: React.FC = () => {
 
                 {/* Footer */}
                 <View style={styles.footer}>
-                    <Text style={styles.footerText}>Made with ❤️ in India</Text>
-                    <Text style={styles.footerCopyright}>© 2024 PriceTracker</Text>
+                    <Text style={styles.footerText}>CRAFTED FOR SMART BUYERS</Text>
+                    <Text style={styles.footerCopyright}>© 2026 PriceTracker</Text>
                 </View>
 
-                <View style={{ height: 100 }} />
+                <View style={{ height: 115 }} />
             </ScrollView>
         </View>
     );
@@ -276,12 +291,21 @@ const styles = StyleSheet.create({
     },
     header: {
         paddingHorizontal: spacing[4],
+        paddingTop: spacing[1],
         paddingBottom: spacing[3],
     },
+    eyebrow: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.primary,
+        letterSpacing: 1.5,
+        marginBottom: 4,
+    },
     title: {
-        fontFamily: fonts.bold,
+        fontFamily: fonts.displayBold,
         fontSize: fontSizes['3xl'],
         color: colors.textPrimary,
+        letterSpacing: -0.5,
     },
     scrollView: {
         flex: 1,
@@ -298,11 +322,19 @@ const styles = StyleSheet.create({
         gap: spacing[3],
     },
     profileAvatar: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
+        width: 52,
+        height: 52,
+        borderRadius: 26,
+        backgroundColor: colors.primaryMuted,
+        borderWidth: 1,
+        borderColor: colors.borderFocus,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    profileInitial: {
+        fontFamily: fonts.displayBold,
+        fontSize: fontSizes['2xl'],
+        color: colors.primary,
     },
     profileInfo: {
         flex: 1,
@@ -314,27 +346,39 @@ const styles = StyleSheet.create({
     },
     profileEmail: {
         fontFamily: fonts.regular,
-        fontSize: fontSizes.sm,
+        fontSize: fontSizes.xs,
         color: colors.textMuted,
         marginTop: 2,
     },
     signInButton: {
-        backgroundColor: colors.primaryMuted,
+        backgroundColor: colors.primary,
         paddingVertical: spacing[2],
         paddingHorizontal: spacing[4],
-        borderRadius: borderRadius.lg,
+        borderRadius: borderRadius.full,
     },
     signInText: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.sm,
-        color: colors.primary,
+        fontFamily: fonts.bold,
+        fontSize: fontSizes.xs,
+        color: colors.textInverse,
+    },
+    signOutButton: {
+        backgroundColor: colors.surfaceLight,
+        borderWidth: 1,
+        borderColor: colors.borderLight,
+        paddingVertical: spacing[2],
+        paddingHorizontal: spacing[3] + 2,
+        borderRadius: borderRadius.full,
+    },
+    signOutText: {
+        fontFamily: fonts.medium,
+        fontSize: fontSizes.xs,
+        color: colors.textSecondary,
     },
     sectionTitle: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.md,
+        fontFamily: fonts.mono,
+        fontSize: 10,
         color: colors.textMuted,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
+        letterSpacing: 1.2,
         marginBottom: spacing[2],
     },
     settingsCard: {
@@ -348,9 +392,10 @@ const styles = StyleSheet.create({
         gap: spacing[3],
     },
     settingIcon: {
-        width: 40,
-        height: 40,
+        width: 38,
+        height: 38,
         borderRadius: borderRadius.lg,
+        borderWidth: 1,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -364,27 +409,28 @@ const styles = StyleSheet.create({
     },
     settingSubtitle: {
         fontFamily: fonts.regular,
-        fontSize: fontSizes.sm,
+        fontSize: fontSizes.xs,
         color: colors.textMuted,
         marginTop: 2,
     },
     storeInitial: {
-        fontFamily: fonts.bold,
+        fontFamily: fonts.displayBold,
         fontSize: fontSizes.lg,
     },
     divider: {
         height: 1,
         backgroundColor: colors.border,
-        marginLeft: spacing[4] + 40 + spacing[3],
+        marginLeft: spacing[4] + 38 + spacing[3],
     },
     footer: {
         alignItems: 'center',
         paddingVertical: spacing[4],
     },
     footerText: {
-        fontFamily: fonts.medium,
-        fontSize: fontSizes.sm,
-        color: colors.textSecondary,
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.textMuted,
+        letterSpacing: 1.2,
     },
     footerCopyright: {
         fontFamily: fonts.regular,

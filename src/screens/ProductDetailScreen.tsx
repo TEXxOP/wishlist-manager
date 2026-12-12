@@ -10,6 +10,7 @@ import {
     Dimensions,
     Linking,
     Animated,
+    Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,13 +20,14 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import { useProduct } from '../store/productsStore';
+import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { StoreBadge, DiscountBadge } from '../components/ui/Badge';
 import { PriceChart } from '../components/PriceChart';
 import { RecommendationCard } from '../components/RecommendationCard';
 import { colors } from '../theme/colors';
-import { spacing, borderRadius, shadows } from '../theme/spacing';
+import { spacing, borderRadius } from '../theme/spacing';
 import { fonts, fontSizes } from '../theme/typography';
 import { formatPrice, calculateDiscount, formatRelativeTime } from '../utils/formatters';
 import { analyzePriceHistory } from '../utils/priceAnalysis';
@@ -47,7 +49,7 @@ export const ProductDetailScreen: React.FC = () => {
     useEffect(() => {
         Animated.timing(fadeAnim, {
             toValue: 1,
-            duration: 400,
+            duration: 420,
             useNativeDriver: true,
         }).start();
     }, []);
@@ -55,7 +57,11 @@ export const ProductDetailScreen: React.FC = () => {
     if (!product) {
         return (
             <View style={styles.container}>
-                <Text style={styles.errorText}>Product not found</Text>
+                <AmbientBackdrop />
+                <SafeAreaView style={styles.notFoundWrap}>
+                    <Text style={styles.errorText}>Product not found</Text>
+                    <Button title="Go Back" variant="outline" onPress={() => navigation.goBack()} />
+                </SafeAreaView>
             </View>
         );
     }
@@ -71,29 +77,36 @@ export const ProductDetailScreen: React.FC = () => {
         Linking.openURL(product.url);
     };
 
-    const handleShare = () => {
+    const handleShare = async () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        try {
+            await Share.share({
+                message: `${product.name} — currently ${formatPrice(product.currentPrice)} on ${product.store.toUpperCase()}\n${product.url}`,
+            });
+        } catch {
+            // User dismissed share sheet
+        }
     };
 
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" />
+            <AmbientBackdrop />
 
-            {/* Header */}
-            <SafeAreaView edges={['top']} style={styles.headerSafeArea}>
-                <BlurView intensity={80} tint="dark" style={styles.header}>
+            {/* Floating Header */}
+            <SafeAreaView edges={['top']} style={styles.headerSafeArea} pointerEvents="box-none">
+                <View style={styles.header}>
                     <TouchableOpacity
                         onPress={() => navigation.goBack()}
-                        style={styles.backButton}
+                        style={styles.headerButton}
+                        activeOpacity={0.8}
                     >
-                        <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+                        <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
                     </TouchableOpacity>
-                    <View style={styles.headerActions}>
-                        <TouchableOpacity onPress={handleShare} style={styles.headerButton}>
-                            <Ionicons name="share-outline" size={22} color={colors.textPrimary} />
-                        </TouchableOpacity>
-                    </View>
-                </BlurView>
+                    <TouchableOpacity onPress={handleShare} style={styles.headerButton} activeOpacity={0.8}>
+                        <Ionicons name="share-outline" size={20} color={colors.textPrimary} />
+                    </TouchableOpacity>
+                </View>
             </SafeAreaView>
 
             <ScrollView
@@ -101,7 +114,7 @@ export const ProductDetailScreen: React.FC = () => {
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
-                {/* Product Image */}
+                {/* Product Showcase */}
                 <View style={styles.imageWrapper}>
                     <Image
                         source={{ uri: product.imageUrl }}
@@ -109,14 +122,14 @@ export const ProductDetailScreen: React.FC = () => {
                         resizeMode="cover"
                     />
                     <LinearGradient
-                        colors={['transparent', colors.background]}
-                        style={styles.imageGradient}
+                        colors={['rgba(11,11,10,0.35)', 'transparent', colors.background]}
+                        locations={[0, 0.45, 1]}
+                        style={StyleSheet.absoluteFill}
                     />
 
-                    {/* Badges */}
                     <View style={styles.badgesContainer}>
-                        <StoreBadge store={product.store} />
-                        {discount >= 5 && <DiscountBadge percentage={discount} />}
+                        <StoreBadge store={product.store} size="md" />
+                        {discount >= 5 && <DiscountBadge percentage={discount} size="md" />}
                     </View>
                 </View>
 
@@ -131,7 +144,7 @@ export const ProductDetailScreen: React.FC = () => {
                                 <Text style={styles.currentPrice}>
                                     {formatPrice(product.currentPrice)}
                                 </Text>
-                                {product.originalPrice && (
+                                {product.originalPrice && product.originalPrice > product.currentPrice && (
                                     <Text style={styles.originalPrice}>
                                         {formatPrice(product.originalPrice)}
                                     </Text>
@@ -141,7 +154,7 @@ export const ProductDetailScreen: React.FC = () => {
                             {product.currentPrice <= product.lowestPrice * 1.02 && (
                                 <View style={styles.lowestPriceBadge}>
                                     <Ionicons name="trending-down" size={14} color={colors.success} />
-                                    <Text style={styles.lowestPriceText}>Lowest price in 90 days!</Text>
+                                    <Text style={styles.lowestPriceText}>LOWEST PRICE IN 90 DAYS</Text>
                                 </View>
                             )}
                         </View>
@@ -150,7 +163,7 @@ export const ProductDetailScreen: React.FC = () => {
                             <View style={styles.metaItem}>
                                 <Ionicons name="time-outline" size={14} color={colors.textMuted} />
                                 <Text style={styles.metaText}>
-                                    Updated {formatRelativeTime(product.lastChecked)}
+                                    Checked {formatRelativeTime(product.lastChecked)}
                                 </Text>
                             </View>
                         </View>
@@ -158,7 +171,10 @@ export const ProductDetailScreen: React.FC = () => {
 
                     {/* Price Chart */}
                     <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>Price History</Text>
+                        <View style={styles.sectionHeaderRow}>
+                            <Text style={styles.sectionEyebrow}>LEDGER TIMELINE</Text>
+                            <Text style={styles.sectionTitle}>Price History</Text>
+                        </View>
                         <PriceChart
                             priceHistory={product.priceHistory}
                             currentPrice={product.currentPrice}
@@ -169,29 +185,29 @@ export const ProductDetailScreen: React.FC = () => {
 
                     {/* Recommendation */}
                     <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>Buy or Wait?</Text>
+                        <View style={styles.sectionHeaderRow}>
+                            <Text style={styles.sectionEyebrow}>TIMING ANALYSIS</Text>
+                            <Text style={styles.sectionTitle}>Buy or Wait?</Text>
+                        </View>
                         <RecommendationCard analysis={analysis} />
                     </View>
 
                     {/* Target Alert */}
                     {product.targetPrice && (
                         <View style={styles.section}>
-                            <Card style={styles.targetCard}>
+                            <Card style={styles.targetCard} variant="editorial">
                                 <View style={styles.targetIconContainer}>
-                                    <Ionicons name="notifications" size={24} color={colors.primary} />
+                                    <Ionicons name="notifications" size={22} color={colors.primary} />
                                 </View>
                                 <View style={styles.targetContent}>
-                                    <Text style={styles.targetLabel}>Price Alert Set</Text>
+                                    <Text style={styles.targetLabel}>Target Alert Active</Text>
                                     <Text style={styles.targetValue}>
-                                        You'll be notified when price drops to{' '}
+                                        Notify when price drops to{' '}
                                         <Text style={styles.targetPrice}>
                                             {formatPrice(product.targetPrice)}
                                         </Text>
                                     </Text>
                                 </View>
-                                <TouchableOpacity>
-                                    <Ionicons name="pencil" size={20} color={colors.textMuted} />
-                                </TouchableOpacity>
                             </Card>
                         </View>
                     )}
@@ -200,13 +216,13 @@ export const ProductDetailScreen: React.FC = () => {
                 </Animated.View>
             </ScrollView>
 
-            {/* Sticky Buy Button */}
+            {/* Sticky Buy Bar */}
             <View style={styles.buyButtonContainer}>
                 <BlurView intensity={80} tint="dark" style={styles.buyButtonBlur}>
                     <SafeAreaView edges={['bottom']} style={styles.buyButtonSafeArea}>
                         <View style={styles.buyButtonContent}>
                             <View style={styles.buyButtonPrice}>
-                                <Text style={styles.buyButtonPriceLabel}>Current Price</Text>
+                                <Text style={styles.buyButtonPriceLabel}>CURRENT PRICE</Text>
                                 <Text style={styles.buyButtonPriceValue}>
                                     {formatPrice(product.currentPrice)}
                                 </Text>
@@ -214,7 +230,7 @@ export const ProductDetailScreen: React.FC = () => {
                             <Button
                                 title="Buy Now"
                                 onPress={handleBuyNow}
-                                icon={<Ionicons name="open-outline" size={18} color="white" />}
+                                icon={<Ionicons name="open-outline" size={17} color={colors.textInverse} />}
                                 iconPosition="right"
                                 style={styles.buyButton}
                             />
@@ -231,10 +247,17 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: colors.background,
     },
+    notFoundWrap: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: spacing[4],
+        padding: spacing[6],
+    },
     errorText: {
+        fontFamily: fonts.display,
+        fontSize: fontSizes.xl,
         color: colors.textPrimary,
-        textAlign: 'center',
-        marginTop: 100,
     },
     headerSafeArea: {
         position: 'absolute',
@@ -250,23 +273,13 @@ const styles = StyleSheet.create({
         paddingHorizontal: spacing[4],
         paddingVertical: spacing[2],
     },
-    backButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255,255,255,0.1)',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    headerActions: {
-        flexDirection: 'row',
-        gap: spacing[2],
-    },
     headerButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255,255,255,0.1)',
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        backgroundColor: 'rgba(11, 11, 10, 0.72)',
+        borderWidth: 1,
+        borderColor: colors.borderLight,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -274,7 +287,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     scrollContent: {
-        paddingBottom: 100,
+        paddingBottom: 110,
     },
     imageWrapper: {
         height: IMAGE_HEIGHT,
@@ -285,32 +298,25 @@ const styles = StyleSheet.create({
         width: '100%',
         height: '100%',
     },
-    imageGradient: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: 100,
-    },
     badgesContainer: {
         position: 'absolute',
-        bottom: spacing[4],
+        bottom: spacing[6],
         left: spacing[4],
         flexDirection: 'row',
         gap: spacing[2],
     },
     content: {
-        marginTop: -spacing[4],
+        marginTop: -spacing[3],
         paddingHorizontal: spacing[4],
     },
     productInfo: {
         marginBottom: spacing[6],
     },
     productName: {
-        fontFamily: fonts.bold,
+        fontFamily: fonts.displayBold,
         fontSize: fontSizes['2xl'],
         color: colors.textPrimary,
-        lineHeight: fontSizes['2xl'] * 1.3,
+        lineHeight: fontSizes['2xl'] * 1.24,
         marginBottom: spacing[3],
     },
     priceSection: {
@@ -327,7 +333,7 @@ const styles = StyleSheet.create({
         color: colors.textPrimary,
     },
     originalPrice: {
-        fontFamily: fonts.regular,
+        fontFamily: fonts.mono,
         fontSize: fontSizes.lg,
         color: colors.textMuted,
         textDecorationLine: 'line-through',
@@ -335,18 +341,21 @@ const styles = StyleSheet.create({
     lowestPriceBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: spacing[1],
+        gap: 6,
         marginTop: spacing[2],
         backgroundColor: colors.successMuted,
+        borderWidth: 1,
+        borderColor: 'rgba(52, 211, 153, 0.3)',
         alignSelf: 'flex-start',
         paddingHorizontal: spacing[3],
-        paddingVertical: spacing[1],
+        paddingVertical: spacing[1] + 1,
         borderRadius: borderRadius.full,
     },
     lowestPriceText: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: 10,
         color: colors.success,
+        letterSpacing: 0.8,
     },
     metaRow: {
         flexDirection: 'row',
@@ -358,18 +367,27 @@ const styles = StyleSheet.create({
         gap: spacing[1],
     },
     metaText: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: fontSizes.xs,
         color: colors.textMuted,
     },
     section: {
         marginBottom: spacing[6],
     },
-    sectionTitle: {
-        fontFamily: fonts.semiBold,
-        fontSize: fontSizes.lg,
-        color: colors.textPrimary,
+    sectionHeaderRow: {
         marginBottom: spacing[3],
+    },
+    sectionEyebrow: {
+        fontFamily: fonts.mono,
+        fontSize: 10,
+        color: colors.primary,
+        letterSpacing: 1.2,
+        marginBottom: 2,
+    },
+    sectionTitle: {
+        fontFamily: fonts.display,
+        fontSize: fontSizes.xl,
+        color: colors.textPrimary,
     },
     targetCard: {
         flexDirection: 'row',
@@ -378,10 +396,12 @@ const styles = StyleSheet.create({
         gap: spacing[3],
     },
     targetIconContainer: {
-        width: 48,
-        height: 48,
+        width: 46,
+        height: 46,
         borderRadius: borderRadius.lg,
         backgroundColor: colors.primaryMuted,
+        borderWidth: 1,
+        borderColor: colors.borderFocus,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -400,7 +420,7 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
     targetPrice: {
-        fontFamily: fonts.semiBold,
+        fontFamily: fonts.price,
         color: colors.primary,
     },
     buyButtonContainer: {
@@ -411,7 +431,8 @@ const styles = StyleSheet.create({
     },
     buyButtonBlur: {
         borderTopWidth: 1,
-        borderTopColor: colors.border,
+        borderTopColor: colors.borderLight,
+        backgroundColor: 'rgba(11, 11, 10, 0.86)',
     },
     buyButtonSafeArea: {
         paddingTop: spacing[3],
@@ -427,9 +448,11 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     buyButtonPriceLabel: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.xs,
+        fontFamily: fonts.mono,
+        fontSize: 10,
         color: colors.textMuted,
+        letterSpacing: 0.9,
+        marginBottom: 2,
     },
     buyButtonPriceValue: {
         fontFamily: fonts.price,
@@ -437,6 +460,6 @@ const styles = StyleSheet.create({
         color: colors.textPrimary,
     },
     buyButton: {
-        minWidth: 140,
+        minWidth: 150,
     },
 });

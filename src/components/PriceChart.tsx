@@ -19,8 +19,8 @@ type TimeRange = '7d' | '30d' | '90d';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CHART_WIDTH = SCREEN_WIDTH - 64;
-const CHART_HEIGHT = 160;
-const CHART_PADDING = { top: 20, bottom: 20, left: 10, right: 10 };
+const CHART_HEIGHT = 172;
+const CHART_PADDING = { top: 22, bottom: 20, left: 8, right: 8 };
 
 export const PriceChart: React.FC<PriceChartProps> = ({
     priceHistory,
@@ -32,41 +32,53 @@ export const PriceChart: React.FC<PriceChartProps> = ({
     const [selectedRange, setSelectedRange] = useState<TimeRange>('30d');
 
     const rangeConfig: Record<TimeRange, { days: number; label: string }> = {
-        '7d': { days: 7, label: '7 Days' },
-        '30d': { days: 30, label: '30 Days' },
-        '90d': { days: 90, label: '90 Days' },
+        '7d': { days: 7, label: '7D' },
+        '30d': { days: 30, label: '30D' },
+        '90d': { days: 90, label: '90D' },
     };
 
-    // Filter data based on selected range
     const filteredData = useMemo(() => {
+        if (!priceHistory || priceHistory.length === 0) {
+            return [{ date: new Date().toISOString(), price: currentPrice }];
+        }
         return priceHistory.slice(-rangeConfig[selectedRange].days);
-    }, [priceHistory, selectedRange]);
+    }, [priceHistory, selectedRange, currentPrice]);
 
-    const prices = filteredData.map(p => p.price);
+    const prices = filteredData.map((p) => p.price);
     const minPrice = Math.min(...prices);
     const maxPrice = Math.max(...prices);
     const priceRange = maxPrice - minPrice || 1;
 
-    // Determine if current trend is up or down
-    const isDownTrend = prices.length > 1 && prices[prices.length - 1] < prices[0];
+    const isDownTrend = prices.length > 1 && prices[prices.length - 1] <= prices[0];
     const strokeColor = isDownTrend ? colors.success : colors.primary;
 
-    // Create SVG path
-    const pathData = useMemo(() => {
-        if (filteredData.length < 2) return '';
-
+    const { linePath, areaPath, lastPoint } = useMemo(() => {
         const effectiveWidth = CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right;
         const effectiveHeight = CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom;
+        const bottomY = CHART_PADDING.top + effectiveHeight;
 
         const points = filteredData.map((point, index) => {
-            const x = CHART_PADDING.left + (index / (filteredData.length - 1)) * effectiveWidth;
-            const y = CHART_PADDING.top + effectiveHeight - ((point.price - minPrice) / priceRange) * effectiveHeight;
+            const x =
+                CHART_PADDING.left +
+                (filteredData.length === 1
+                    ? effectiveWidth / 2
+                    : (index / (filteredData.length - 1)) * effectiveWidth);
+            const y =
+                CHART_PADDING.top +
+                effectiveHeight -
+                ((point.price - minPrice) / priceRange) * effectiveHeight;
             return { x, y };
         });
 
-        // Create smooth curve using quadratic bezier
-        let path = `M ${points[0].x} ${points[0].y}`;
+        if (points.length < 2) {
+            return {
+                linePath: '',
+                areaPath: '',
+                lastPoint: points[0] || null,
+            };
+        }
 
+        let path = `M ${points[0].x} ${points[0].y}`;
         for (let i = 1; i < points.length; i++) {
             const prev = points[i - 1];
             const curr = points[i];
@@ -77,47 +89,39 @@ export const PriceChart: React.FC<PriceChartProps> = ({
             }
         }
 
-        return path;
-    }, [filteredData, minPrice, priceRange]);
-
-    // Get last point for the indicator dot
-    const lastPoint = useMemo(() => {
-        if (filteredData.length < 1) return null;
-
-        const effectiveWidth = CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right;
-        const effectiveHeight = CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom;
-        const lastIndex = filteredData.length - 1;
-        const lastPrice = filteredData[lastIndex].price;
+        const first = points[0];
+        const last = points[points.length - 1];
+        const area = `${path} L ${last.x} ${bottomY} L ${first.x} ${bottomY} Z`;
 
         return {
-            x: CHART_PADDING.left + (lastIndex / Math.max(filteredData.length - 1, 1)) * effectiveWidth,
-            y: CHART_PADDING.top + effectiveHeight - ((lastPrice - minPrice) / priceRange) * effectiveHeight,
+            linePath: path,
+            areaPath: area,
+            lastPoint: last,
         };
     }, [filteredData, minPrice, priceRange]);
 
-    // Y positions for min/max lines
     const effectiveHeight = CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom;
     const minY = CHART_PADDING.top + effectiveHeight;
     const maxY = CHART_PADDING.top;
 
     return (
         <View style={styles.container}>
-            {/* Header with stats */}
+            {/* Header with ledger stats */}
             <View style={styles.header}>
                 <View style={styles.statItem}>
-                    <Text style={styles.statLabel}>Current</Text>
+                    <Text style={styles.statLabel}>CURRENT</Text>
                     <Text style={styles.statValue}>{formatPrice(currentPrice, currency)}</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statItem}>
-                    <Text style={styles.statLabel}>Lowest</Text>
+                    <Text style={styles.statLabel}>LOWEST</Text>
                     <Text style={[styles.statValue, styles.lowestValue]}>
                         {formatPrice(lowestPrice, currency)}
                     </Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statItem}>
-                    <Text style={styles.statLabel}>Highest</Text>
+                    <Text style={styles.statLabel}>HIGHEST</Text>
                     <Text style={[styles.statValue, styles.highestValue]}>
                         {formatPrice(highestPrice, currency)}
                     </Text>
@@ -126,25 +130,29 @@ export const PriceChart: React.FC<PriceChartProps> = ({
 
             {/* Time range selector */}
             <View style={styles.rangeSelector}>
-                {(Object.keys(rangeConfig) as TimeRange[]).map((range) => (
-                    <TouchableOpacity
-                        key={range}
-                        onPress={() => setSelectedRange(range)}
-                        style={[
-                            styles.rangeButton,
-                            selectedRange === range && styles.rangeButtonActive,
-                        ]}
-                    >
-                        <Text
+                {(Object.keys(rangeConfig) as TimeRange[]).map((range) => {
+                    const isActive = selectedRange === range;
+                    return (
+                        <TouchableOpacity
+                            key={range}
+                            onPress={() => setSelectedRange(range)}
                             style={[
-                                styles.rangeButtonText,
-                                selectedRange === range && styles.rangeButtonTextActive,
+                                styles.rangeButton,
+                                isActive && styles.rangeButtonActive,
                             ]}
+                            activeOpacity={0.8}
                         >
-                            {rangeConfig[range].label}
-                        </Text>
-                    </TouchableOpacity>
-                ))}
+                            <Text
+                                style={[
+                                    styles.rangeButtonText,
+                                    isActive && styles.rangeButtonTextActive,
+                                ]}
+                            >
+                                {rangeConfig[range].label}
+                            </Text>
+                        </TouchableOpacity>
+                    );
+                })}
             </View>
 
             {/* Chart */}
@@ -152,8 +160,12 @@ export const PriceChart: React.FC<PriceChartProps> = ({
                 <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
                     <Defs>
                         <LinearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <Stop offset="0%" stopColor={strokeColor} stopOpacity="0.8" />
+                            <Stop offset="0%" stopColor={strokeColor} stopOpacity="0.7" />
                             <Stop offset="100%" stopColor={strokeColor} stopOpacity="1" />
+                        </LinearGradient>
+                        <LinearGradient id="areaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <Stop offset="0%" stopColor={strokeColor} stopOpacity="0.24" />
+                            <Stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
                         </LinearGradient>
                     </Defs>
 
@@ -164,9 +176,9 @@ export const PriceChart: React.FC<PriceChartProps> = ({
                         y1={minY}
                         y2={minY}
                         stroke={colors.success}
-                        strokeDasharray="4,4"
+                        strokeDasharray="3,4"
                         strokeWidth={1}
-                        opacity={0.5}
+                        opacity={0.45}
                     />
 
                     {/* Max line (dashed) */}
@@ -176,22 +188,25 @@ export const PriceChart: React.FC<PriceChartProps> = ({
                         y1={maxY}
                         y2={maxY}
                         stroke={colors.error}
-                        strokeDasharray="4,4"
+                        strokeDasharray="3,4"
                         strokeWidth={1}
-                        opacity={0.5}
+                        opacity={0.45}
                     />
 
+                    {/* Area fill */}
+                    {areaPath ? <Path d={areaPath} fill="url(#areaGradient)" /> : null}
+
                     {/* Price line */}
-                    {pathData && (
+                    {linePath ? (
                         <Path
-                            d={pathData}
+                            d={linePath}
                             stroke="url(#lineGradient)"
                             strokeWidth={2.5}
                             fill="none"
                             strokeLinecap="round"
                             strokeLinejoin="round"
                         />
-                    )}
+                    ) : null}
 
                     {/* Current price dot */}
                     {lastPoint && (
@@ -199,16 +214,16 @@ export const PriceChart: React.FC<PriceChartProps> = ({
                             <Circle
                                 cx={lastPoint.x}
                                 cy={lastPoint.y}
-                                r={8}
+                                r={9}
                                 fill={strokeColor}
-                                opacity={0.2}
+                                opacity={0.22}
                             />
                             <Circle
                                 cx={lastPoint.x}
                                 cy={lastPoint.y}
-                                r={5}
+                                r={4.5}
                                 fill={strokeColor}
-                                stroke={colors.background}
+                                stroke={colors.surface}
                                 strokeWidth={2}
                             />
                         </>
@@ -216,23 +231,27 @@ export const PriceChart: React.FC<PriceChartProps> = ({
                 </Svg>
 
                 {/* Y-axis labels */}
-                <View style={styles.yAxisLabels}>
-                    <Text style={[styles.axisLabel, styles.maxLabel]}>
-                        {formatPrice(maxPrice, currency)}
-                    </Text>
-                    <Text style={[styles.axisLabel, styles.minLabel]}>
-                        {formatPrice(minPrice, currency)}
-                    </Text>
+                <View style={styles.yAxisLabels} pointerEvents="none">
+                    <View style={styles.yPill}>
+                        <Text style={[styles.axisLabel, styles.maxLabel]}>
+                            {formatPrice(maxPrice, currency)}
+                        </Text>
+                    </View>
+                    <View style={styles.yPill}>
+                        <Text style={[styles.axisLabel, styles.minLabel]}>
+                            {formatPrice(minPrice, currency)}
+                        </Text>
+                    </View>
                 </View>
             </View>
 
             {/* X-axis dates */}
             <View style={styles.xAxisLabels}>
                 <Text style={styles.axisLabel}>
-                    {formatDate(filteredData[0]?.date || '')}
+                    {formatDate(filteredData[0]?.date || new Date().toISOString())}
                 </Text>
                 <Text style={styles.axisLabel}>
-                    {formatDate(filteredData[filteredData.length - 1]?.date || '')}
+                    {formatDate(filteredData[filteredData.length - 1]?.date || new Date().toISOString())}
                 </Text>
             </View>
         </View>
@@ -245,7 +264,7 @@ const styles = StyleSheet.create({
         borderRadius: borderRadius.xl,
         padding: spacing[4],
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: colors.borderLight,
     },
     header: {
         flexDirection: 'row',
@@ -258,16 +277,15 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     statLabel: {
-        fontFamily: fonts.medium,
-        fontSize: fontSizes.xs,
+        fontFamily: fonts.mono,
+        fontSize: 10,
         color: colors.textMuted,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
+        letterSpacing: 0.9,
         marginBottom: spacing[1],
     },
     statValue: {
         fontFamily: fonts.price,
-        fontSize: fontSizes.lg,
+        fontSize: fontSizes.md,
         color: colors.textPrimary,
     },
     lowestValue: {
@@ -278,19 +296,21 @@ const styles = StyleSheet.create({
     },
     statDivider: {
         width: 1,
-        height: 30,
+        height: 28,
         backgroundColor: colors.border,
     },
     rangeSelector: {
         flexDirection: 'row',
         backgroundColor: colors.surfaceLight,
         borderRadius: borderRadius.lg,
-        padding: spacing[1],
-        marginBottom: spacing[4],
+        padding: 4,
+        marginBottom: spacing[3],
+        borderWidth: 1,
+        borderColor: colors.border,
     },
     rangeButton: {
         flex: 1,
-        paddingVertical: spacing[2],
+        paddingVertical: spacing[2] - 1,
         alignItems: 'center',
         borderRadius: borderRadius.md,
     },
@@ -298,12 +318,14 @@ const styles = StyleSheet.create({
         backgroundColor: colors.primary,
     },
     rangeButtonText: {
-        fontFamily: fonts.medium,
-        fontSize: fontSizes.sm,
+        fontFamily: fonts.mono,
+        fontSize: fontSizes.xs,
         color: colors.textSecondary,
+        letterSpacing: 0.8,
     },
     rangeButtonTextActive: {
-        color: colors.textPrimary,
+        fontFamily: fonts.price,
+        color: colors.textInverse,
     },
     chartContainer: {
         position: 'relative',
@@ -311,10 +333,19 @@ const styles = StyleSheet.create({
     },
     yAxisLabels: {
         position: 'absolute',
-        right: 0,
-        top: CHART_PADDING.top,
-        bottom: CHART_PADDING.bottom,
+        right: 4,
+        top: CHART_PADDING.top - 8,
+        bottom: CHART_PADDING.bottom - 8,
         justifyContent: 'space-between',
+        alignItems: 'flex-end',
+    },
+    yPill: {
+        backgroundColor: 'rgba(11, 11, 10, 0.72)',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+        borderWidth: 1,
+        borderColor: colors.border,
     },
     maxLabel: {
         color: colors.error,
@@ -326,11 +357,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         marginTop: spacing[2],
-        paddingHorizontal: spacing[2],
+        paddingTop: spacing[2],
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
     },
     axisLabel: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.xs,
+        fontFamily: fonts.mono,
+        fontSize: 10,
         color: colors.textMuted,
     },
 });
