@@ -8,6 +8,7 @@ import {
     KeyboardAvoidingView,
     Platform,
     ScrollView,
+    Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -69,7 +70,10 @@ export const LoginScreen: React.FC = () => {
                         {/* Header */}
                         <View style={styles.header}>
                             <View style={styles.logoFrame}>
-                                <Ionicons name="pricetag" size={32} color={colors.primary} />
+                                <Image
+                                    source={require('../../assets/icon.png')}
+                                    style={styles.logoImage}
+                                />
                             </View>
                             <Text style={styles.eyebrow}>PRICETRACKER ACCOUNT</Text>
                             <Text style={styles.title}>Welcome Back</Text>
@@ -171,12 +175,17 @@ const styles = StyleSheet.create({
         width: 72,
         height: 72,
         borderRadius: 22,
-        backgroundColor: colors.surface,
+        backgroundColor: '#090907',
         borderWidth: 1,
         borderColor: colors.borderFocus,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
         marginBottom: spacing[4],
+    },
+    logoImage: {
+        width: 72,
+        height: 72,
     },
     eyebrow: {
         fontFamily: fonts.mono,
