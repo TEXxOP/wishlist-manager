@@ -85,7 +85,7 @@ export const isNetworkError = (error: unknown): boolean => {
 
 export const checkBackendHealth = async (url?: string): Promise<boolean> => {
     const targetUrl = url ? normalizeApiUrl(url) : await initApiBaseUrl();
-    const response = await axios.get(`${targetUrl}/health`, { timeout: 6000 });
+    const response = await axios.get(`${targetUrl}/health`, { timeout: 25000 });
     return response.data?.status === 'ok';
 };
 

@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import mongoose from 'mongoose';
 import { connectDB } from './config/database';
 import { productRoutes, notificationRoutes, alertRoutes, authRoutes } from './routes';
 
@@ -8,10 +9,17 @@ import { productRoutes, notificationRoutes, alertRoutes, authRoutes } from './ro
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = Number(process.env.PORT) || 3001;
+
+// Trust Render's reverse proxy
+app.set('trust proxy', 1);
 
 // Middleware
-app.use(cors());
+app.use(cors({
+    origin: '*',
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-User-Id'],
+}));
 app.use(express.json());
 
 // Request logging
@@ -20,10 +28,21 @@ app.use((req, res, next) => {
     next();
 });
 
-// Health check
-app.get('/health', (req, res) => {
+// Root route
+app.get('/', (_req, res) => {
     res.json({
+        name: 'PriceTracker API',
         status: 'ok',
+        health: '/health',
+    });
+});
+
+// Health check
+app.get('/health', (_req, res) => {
+    const dbConnected = mongoose.connection.readyState === 1;
+    res.status(dbConnected ? 200 : 503).json({
+        status: dbConnected ? 'ok' : 'degraded',
+        db: dbConnected ? 'connected' : 'disconnected',
         timestamp: new Date().toISOString(),
         uptime: process.uptime(),
     });
@@ -36,7 +55,7 @@ app.use('/api/alerts', alertRoutes);
 app.use('/api/auth', authRoutes);
 
 // 404 handler
-app.use((req, res) => {
+app.use((_req, res) => {
     res.status(404).json({
         success: false,
         error: 'Endpoint not found',
@@ -44,7 +63,7 @@ app.use((req, res) => {
 });
 
 // Error handler
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     console.error('Server error:', err);
     res.status(500).json({
         success: false,
@@ -55,21 +74,30 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 // Start server
 const startServer = async () => {
     try {
-        // Connect to MongoDB
         await connectDB();
 
-        // Start Express server
-        app.listen(PORT, () => {
+        const server = app.listen(PORT, '0.0.0.0', () => {
             console.log(`
 🚀 Price Tracker Backend Server
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-📡 Server running on: http://localhost:${PORT}
-📊 Health check: http://localhost:${PORT}/health
-🛒 Products API: http://localhost:${PORT}/api/products
-🔔 Alerts API: http://localhost:${PORT}/api/alerts
+📡 Listening on: 0.0.0.0:${PORT}
+📊 Health check: /health
+🛒 Products API: /api/products
+🔔 Alerts API:   /api/alerts
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
       `);
         });
+
+        const shutdown = async (signal: string) => {
+            console.log(`Received ${signal}, shutting down gracefully...`);
+            server.close(async () => {
+                await mongoose.connection.close();
+                process.exit(0);
+            });
+        };
+
+        process.on('SIGTERM', () => shutdown('SIGTERM'));
+        process.on('SIGINT', () => shutdown('SIGINT'));
     } catch (error) {
         console.error('Failed to start server:', error);
         process.exit(1);
