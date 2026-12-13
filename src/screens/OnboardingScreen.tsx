@@ -158,7 +158,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
             <SafeAreaView style={styles.safeArea}>
                 {/* Header */}
                 <View style={styles.header}>
-                    <Text style={styles.brandWordmark}>PRICETRACKER</Text>
+                    <Text style={styles.brandWordmark}>SHELLY&apos;S WISHLIST</Text>
                     <TouchableOpacity onPress={handleSkip} style={styles.skipButton}>
                         <Text style={styles.skipText}>SKIP</Text>
                     </TouchableOpacity>

@@ -149,7 +149,7 @@ export const SettingsScreen: React.FC = () => {
 
     const handleFeedback = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        Linking.openURL('mailto:support@pricetracker.app?subject=Feedback');
+        Linking.openURL('mailto:support@pricetracker.app?subject=Shelly%27s%20Wishlist%20Manager%20Feedback');
     };
 
     const handleAuthAction = () => {
@@ -228,7 +228,7 @@ export const SettingsScreen: React.FC = () => {
                     <Card style={styles.serverCard} variant="editorial">
                         <Input
                             label="API Base URL"
-                            placeholder="https://your-backend.onrender.com or http://192.168.1.6:3001"
+                            placeholder="https://pricetracker-api-ixjy.onrender.com"
                             value={serverUrl}
                             onChangeText={(text) => {
                                 setServerUrl(text);
@@ -351,7 +351,7 @@ export const SettingsScreen: React.FC = () => {
                         <SettingRow
                             icon="star-outline"
                             iconColor={colors.warning}
-                            title="Rate PriceTracker"
+                            title="Rate Shelly's Wishlist Manager"
                             subtitle="Share your feedback on the store"
                             onPress={handleRateApp}
                             showArrow
@@ -385,8 +385,8 @@ export const SettingsScreen: React.FC = () => {
 
                 {/* Footer */}
                 <View style={styles.footer}>
-                    <Text style={styles.footerText}>CRAFTED FOR SMART BUYERS</Text>
-                    <Text style={styles.footerCopyright}>© 2026 PriceTracker</Text>
+                    <Text style={styles.footerText}>CRAFTED FOR SHELLY</Text>
+                    <Text style={styles.footerCopyright}>© 2026 Shelly&apos;s Wishlist Manager</Text>
                 </View>
 
                 <View style={{ height: 115 }} />

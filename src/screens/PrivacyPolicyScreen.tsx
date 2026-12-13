@@ -33,7 +33,7 @@ export const PrivacyPolicyScreen = () => {
                     <Text style={styles.lastUpdated}>LAST UPDATED · JANUARY 6, 2026</Text>
 
                     <Section title="1. Introduction">
-                        Welcome to PriceTracker ("we," "our," or "us"). We are committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, and share your information when you use our mobile application.
+                        Welcome to Shelly&apos;s Wishlist Manager (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, and share your information when you use our mobile application.
                     </Section>
 
                     <Section title="2. Information We Collect">
@@ -81,7 +81,7 @@ export const PrivacyPolicyScreen = () => {
                     </Section>
 
                     <View style={styles.footer}>
-                        <Text style={styles.footerText}>© 2026 PriceTracker. All rights reserved.</Text>
+                        <Text style={styles.footerText}>© 2026 Shelly&apos;s Wishlist Manager. All rights reserved.</Text>
                     </View>
                 </ScrollView>
             </SafeAreaView>

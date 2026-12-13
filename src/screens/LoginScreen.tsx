@@ -75,7 +75,7 @@ export const LoginScreen: React.FC = () => {
                                     style={styles.logoImage}
                                 />
                             </View>
-                            <Text style={styles.eyebrow}>PRICETRACKER ACCOUNT</Text>
+                            <Text style={styles.eyebrow}>SHELLY&apos;S WISHLIST MANAGER</Text>
                             <Text style={styles.title}>Welcome Back</Text>
                             <Text style={styles.subtitle}>
                                 Sign in to sync your tracked items across devices
@@ -139,7 +139,7 @@ export const LoginScreen: React.FC = () => {
 
                         {/* Footer */}
                         <View style={styles.footer}>
-                            <Text style={styles.footerText}>New to PriceTracker?</Text>
+                            <Text style={styles.footerText}>New here?</Text>
                             <TouchableOpacity onPress={() => navigation.navigate('Signup' as never)}>
                                 <Text style={styles.footerLink}> Create Account</Text>
                             </TouchableOpacity>

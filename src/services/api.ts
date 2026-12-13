@@ -5,9 +5,9 @@ import { Product } from '../types';
 const API_URL_STORAGE_KEY = '@pricetracker/api_base_url';
 
 // Default backend URL: uses EXPO_PUBLIC_API_URL when built with an env var,
-// or falls back to local LAN dev server. Can also be changed at runtime in Settings.
+// or defaults to the live Render deployment so users never need to configure it.
 export const DEFAULT_API_BASE_URL =
-    process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.6:3001';
+    process.env.EXPO_PUBLIC_API_URL || 'https://pricetracker-api-ixjy.onrender.com';
 
 // Default user ID (when guest / unauthenticated)
 const DEFAULT_USER_ID = 'default-user';
@@ -17,7 +17,7 @@ let initPromise: Promise<string> | null = null;
 
 const api = axios.create({
     baseURL: currentBaseUrl,
-    timeout: 10000,
+    timeout: 35000,
     headers: {
         'Content-Type': 'application/json',
         'X-User-Id': DEFAULT_USER_ID,
@@ -38,7 +38,7 @@ export const initApiBaseUrl = async (): Promise<string> => {
         initPromise = (async () => {
             try {
                 const saved = await AsyncStorage.getItem(API_URL_STORAGE_KEY);
-                if (saved) {
+                if (saved && !/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.)/i.test(saved)) {
                     currentBaseUrl = normalizeApiUrl(saved);
                     api.defaults.baseURL = currentBaseUrl;
                 }

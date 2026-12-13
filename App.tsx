@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -21,11 +21,13 @@ import {
   JetBrainsMono_700Bold,
 } from '@expo-google-fonts/jetbrains-mono';
 import { Navigation } from './src/navigation';
+import { HiShellyIntro } from './src/components/HiShellyIntro';
 import { colors } from './src/theme/colors';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function App() {
+  const [showIntro, setShowIntro] = useState(true);
   const [fontsLoaded, fontError] = useFonts({
     Fraunces_600SemiBold,
     Fraunces_700Bold,
@@ -53,6 +55,7 @@ export default function App() {
       <SafeAreaProvider>
         <StatusBar style="light" />
         <Navigation />
+        {showIntro && <HiShellyIntro onFinish={() => setShowIntro(false)} />}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

@@ -144,7 +144,7 @@ export const HomeScreen: React.FC = () => {
                 <View style={styles.header}>
                     <View style={styles.headerTop}>
                         <View>
-                            <Text style={styles.eyebrow}>WISHLIST LEDGER</Text>
+                            <Text style={styles.eyebrow}>SHELLY&apos;S WISHLIST MANAGER</Text>
                             <Text style={styles.greeting}>Curated Drops</Text>
                         </View>
                         <TouchableOpacity style={styles.profileButton} onPress={handleProfilePress} activeOpacity={0.8}>
