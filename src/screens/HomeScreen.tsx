@@ -9,6 +9,7 @@ import {
     StatusBar,
     Animated,
     Alert,
+    Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -17,7 +18,6 @@ import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useProductsStore } from '../store/productsStore';
-import { useAuthStore } from '../store/authStore';
 import { ProductCard } from '../components/ProductCard';
 import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { GlassCard } from '../components/ui/Card';
@@ -29,7 +29,7 @@ import { formatPrice } from '../utils/formatters';
 import { Product, RootStackParamList } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
-type FilterOption = 'all' | 'lowest' | 'amazon' | 'flipkart' | 'myntra';
+type FilterOption = 'all' | 'lowest' | 'amazon' | 'flipkart' | 'myntra' | 'nykaa' | 'savana';
 
 const filterChips: { key: FilterOption; label: string }[] = [
     { key: 'all', label: 'All' },
@@ -37,12 +37,13 @@ const filterChips: { key: FilterOption; label: string }[] = [
     { key: 'amazon', label: 'Amazon' },
     { key: 'flipkart', label: 'Flipkart' },
     { key: 'myntra', label: 'Myntra' },
+    { key: 'nykaa', label: 'Nykaa' },
+    { key: 'savana', label: 'Savana' },
 ];
 
 export const HomeScreen: React.FC = () => {
     const navigation = useNavigation<NavigationProp>();
     const { products, isOfflineMode, error, fetchProducts, removeProduct, clearError } = useProductsStore();
-    const user = useAuthStore((state) => state.user);
 
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState<FilterOption>('all');
@@ -74,7 +75,13 @@ export const HomeScreen: React.FC = () => {
             const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
             if (!matchesSearch) return false;
             if (activeFilter === 'lowest') return p.currentPrice <= p.lowestPrice * 1.02;
-            if (activeFilter === 'amazon' || activeFilter === 'flipkart' || activeFilter === 'myntra') {
+            if (
+                activeFilter === 'amazon' ||
+                activeFilter === 'flipkart' ||
+                activeFilter === 'myntra' ||
+                activeFilter === 'nykaa' ||
+                activeFilter === 'savana'
+            ) {
                 return p.store === activeFilter;
             }
             return true;
@@ -133,7 +140,6 @@ export const HomeScreen: React.FC = () => {
 
     const lowestCount = products.filter((p) => p.currentPrice <= p.lowestPrice * 1.02).length;
     const targetsCount = products.filter((p) => !!p.targetPrice).length;
-    const userInitial = user?.name ? user.name.trim().charAt(0).toUpperCase() : null;
 
     return (
         <View style={styles.container}>
@@ -149,11 +155,11 @@ export const HomeScreen: React.FC = () => {
                         </View>
                         <TouchableOpacity style={styles.profileButton} onPress={handleProfilePress} activeOpacity={0.8}>
                             <View style={styles.profileInner}>
-                                {userInitial ? (
-                                    <Text style={styles.profileInitial}>{userInitial}</Text>
-                                ) : (
-                                    <Ionicons name="person-outline" size={18} color={colors.primary} />
-                                )}
+                                <Image
+                                    source={require('../../assets/shelly-1.jpg')}
+                                    style={styles.profileAvatarImg}
+                                    resizeMode="cover"
+                                />
                             </View>
                         </TouchableOpacity>
                     </View>
@@ -305,7 +311,7 @@ export const HomeScreen: React.FC = () => {
                         </Text>
                         <Text style={styles.emptyText}>
                             {products.length === 0
-                                ? 'Paste any Amazon, Flipkart, or Myntra link to start watching price drops.'
+                                ? 'Paste any Amazon, Flipkart, Myntra, Nykaa, or Savana link to start watching price drops.'
                                 : 'Try clearing your search or switching the store filter.'}
                         </Text>
                         {products.length === 0 && (
@@ -399,14 +405,19 @@ const styles = StyleSheet.create({
         ...shadows.sm,
     },
     profileInner: {
-        width: 42,
-        height: 42,
-        borderRadius: 21,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         backgroundColor: colors.surfaceLight,
-        borderWidth: 1,
-        borderColor: colors.borderLight,
+        borderWidth: 1.5,
+        borderColor: colors.primary,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
+    },
+    profileAvatarImg: {
+        width: '100%',
+        height: '100%',
     },
     profileInitial: {
         fontFamily: fonts.displayBold,

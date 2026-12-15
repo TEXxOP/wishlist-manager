@@ -1,26 +1,26 @@
-// Editorial Ledger Theme — Warm Obsidian & Signal Chartreuse
+// Blueish Editorial Ledger Theme — Midnight Sapphire & Glacial Sky Blue
 export const colors = {
   // Backgrounds
-  background: '#0B0B0A',
-  surface: '#151412',
-  surfaceLight: '#1F1D19',
-  surfaceHighlight: '#2A2721',
+  background: '#070D18',
+  surface: '#0E1729',
+  surfaceLight: '#152238',
+  surfaceHighlight: '#1D2E4B',
 
-  // Primary palette - Signal Chartreuse
-  primary: '#C8F135',
-  primaryLight: '#D8F76A',
-  primaryDark: '#9EC819',
-  primaryMuted: 'rgba(200, 241, 53, 0.14)',
+  // Primary palette - Glacial Sky Blue
+  primary: '#38BDF8',
+  primaryLight: '#7DD3FC',
+  primaryDark: '#0284C7',
+  primaryMuted: 'rgba(56, 189, 248, 0.15)',
 
-  // Secondary palette - Burnished Amber
-  secondary: '#E89B3C',
-  secondaryLight: '#F4B86A',
-  secondaryDark: '#C97B1E',
-  secondaryMuted: 'rgba(232, 155, 60, 0.14)',
+  // Secondary palette - Cobalt Blue
+  secondary: '#60A5FA',
+  secondaryLight: '#93C5FD',
+  secondaryDark: '#2563EB',
+  secondaryMuted: 'rgba(96, 165, 250, 0.15)',
 
-  // Accent - Warm Terracotta
-  accent: '#F9735B',
-  accentLight: '#FB9A88',
+  // Accent - Seafoam Aqua
+  accent: '#2DD4BF',
+  accentLight: '#5EEAD4',
 
   // Semantic colors
   success: '#34D399',
@@ -36,33 +36,35 @@ export const colors = {
   errorMuted: 'rgba(248, 113, 113, 0.14)',
 
   // Text colors
-  textPrimary: '#F5F0E6',
-  textSecondary: '#B3AA99',
-  textMuted: '#756E62',
-  textInverse: '#0B0B0A',
+  textPrimary: '#F0F6FF',
+  textSecondary: '#A5B8D4',
+  textMuted: '#647A99',
+  textInverse: '#06101F',
 
   // Border colors
-  border: 'rgba(245, 240, 230, 0.09)',
-  borderLight: 'rgba(245, 240, 230, 0.16)',
-  borderFocus: 'rgba(200, 241, 53, 0.55)',
+  border: 'rgba(186, 214, 255, 0.10)',
+  borderLight: 'rgba(186, 214, 255, 0.18)',
+  borderFocus: 'rgba(56, 189, 248, 0.55)',
 
   // Overlay colors
-  overlay: 'rgba(11, 11, 10, 0.72)',
-  overlayLight: 'rgba(11, 11, 10, 0.42)',
+  overlay: 'rgba(7, 13, 24, 0.75)',
+  overlayLight: 'rgba(7, 13, 24, 0.45)',
 
   // Store brand colors
   amazon: '#F59E0B',
   flipkart: '#4F8BFF',
   myntra: '#FF4D79',
+  nykaa: '#FC2779',
+  savana: '#A78BFA',
 
   // Gradients (as arrays for LinearGradient)
   gradients: {
-    primary: ['#C8F135', '#9ED31D'] as const,
-    secondary: ['#E89B3C', '#F9735B'] as const,
+    primary: ['#7DD3FC', '#38BDF8'] as const,
+    secondary: ['#60A5FA', '#3B82F6'] as const,
     success: ['#34D399', '#10B981'] as const,
-    surface: ['rgba(31, 29, 25, 0.92)', 'rgba(21, 20, 18, 0.96)'] as const,
-    card: ['rgba(31, 29, 25, 0.72)', 'rgba(21, 20, 18, 0.92)'] as const,
-    header: ['#0B0B0A', 'rgba(11, 11, 10, 0.85)'] as const,
+    surface: ['rgba(21, 34, 56, 0.92)', 'rgba(14, 23, 41, 0.96)'] as const,
+    card: ['rgba(21, 34, 56, 0.72)', 'rgba(14, 23, 41, 0.92)'] as const,
+    header: ['#070D18', 'rgba(7, 13, 24, 0.85)'] as const,
   },
 } as const;
 

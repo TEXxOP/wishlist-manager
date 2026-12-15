@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
         alignItems: 'flex-end',
     },
     yPill: {
-        backgroundColor: 'rgba(11, 11, 10, 0.72)',
+        backgroundColor: 'rgba(7, 13, 24, 0.78)',
         paddingHorizontal: 6,
         paddingVertical: 2,
         borderRadius: 4,

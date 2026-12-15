@@ -57,6 +57,26 @@ const trendingProducts = [
         discount: 10,
         trackingCount: 4200,
     },
+    {
+        id: '104',
+        name: 'Charlotte Tilbury Pillow Talk Lip Kit',
+        imageUrl: 'https://images.unsplash.com/photo-1586495777744-4413f21062fa?w=400&h=400&fit=crop',
+        store: 'nykaa' as const,
+        currentPrice: 3150,
+        originalPrice: 3650,
+        discount: 14,
+        trackingCount: 6400,
+    },
+    {
+        id: '105',
+        name: 'Savana Ruched Satin Midi Dress',
+        imageUrl: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=400&h=400&fit=crop',
+        store: 'savana' as const,
+        currentPrice: 1890,
+        originalPrice: 2490,
+        discount: 24,
+        trackingCount: 5100,
+    },
 ];
 
 const topDeals = [
@@ -110,9 +130,18 @@ export const ExploreScreen: React.FC = () => {
             <AmbientBackdrop accentTop={colors.secondary} accentBottom={colors.primary} />
 
             <SafeAreaView edges={['top']}>
-                <View style={styles.header}>
-                    <Text style={styles.eyebrow}>MARKET DISPATCH</Text>
-                    <Text style={styles.title}>Explore Deals</Text>
+                <View style={styles.headerRow}>
+                    <View>
+                        <Text style={styles.eyebrow}>SHELLY&apos;S MARKET DISPATCH</Text>
+                        <Text style={styles.title}>Explore Deals</Text>
+                    </View>
+                    <View style={styles.shellyChip}>
+                        <Image
+                            source={require('../../assets/shelly-2.jpg')}
+                            style={styles.shellyChipImg}
+                            resizeMode="cover"
+                        />
+                    </View>
                 </View>
             </SafeAreaView>
 
@@ -141,7 +170,7 @@ export const ExploreScreen: React.FC = () => {
                             >
                                 <Image source={{ uri: deal.imageUrl }} style={styles.dealImage} />
                                 <LinearGradient
-                                    colors={['rgba(11,11,10,0.15)', 'rgba(11,11,10,0.92)']}
+                                    colors={['rgba(7,13,24,0.18)', 'rgba(7,13,24,0.92)']}
                                     style={styles.dealGradient}
                                 >
                                     <View style={styles.dealTopRow}>
@@ -243,10 +272,25 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: colors.background,
     },
-    header: {
+    headerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
         paddingHorizontal: spacing[4],
         paddingTop: spacing[1],
         paddingBottom: spacing[3],
+    },
+    shellyChip: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth: 1.5,
+        borderColor: colors.primary,
+        overflow: 'hidden',
+    },
+    shellyChipImg: {
+        width: '100%',
+        height: '100%',
     },
     eyebrow: {
         fontFamily: fonts.mono,

@@ -68,6 +68,8 @@ export const AddProductScreen: React.FC = () => {
         if (lowerUrl.includes('amazon') || lowerUrl.includes('amzn') || lowerUrl.includes('a.co')) return 'amazon';
         if (lowerUrl.includes('flipkart') || lowerUrl.includes('fkrt.it')) return 'flipkart';
         if (lowerUrl.includes('myntra')) return 'myntra';
+        if (lowerUrl.includes('nykaa')) return 'nykaa';
+        if (lowerUrl.includes('savana')) return 'savana';
         return null;
     };
 
@@ -109,7 +111,7 @@ export const AddProductScreen: React.FC = () => {
 
         const store = detectStore(url);
         if (!store) {
-            setError('Unsupported store. We support Amazon, Flipkart, and Myntra.');
+            setError('Unsupported store. We support Amazon, Flipkart, Myntra, Nykaa, and Savana.');
             return;
         }
 
@@ -206,13 +208,15 @@ export const AddProductScreen: React.FC = () => {
                         <StoreBadge store="amazon" size="sm" />
                         <StoreBadge store="flipkart" size="sm" />
                         <StoreBadge store="myntra" size="sm" />
+                        <StoreBadge store="nykaa" size="sm" />
+                        <StoreBadge store="savana" size="sm" />
                     </View>
 
                     {/* URL Input */}
                     <View style={styles.section}>
                         <Text style={styles.sectionTitle}>01 · PRODUCT URL</Text>
                         <Input
-                            placeholder="Paste link from Amazon, Flipkart, or Myntra"
+                            placeholder="Paste link from Amazon, Flipkart, Myntra, Nykaa, or Savana"
                             value={url}
                             onChangeText={(text) => {
                                 setUrl(text);
@@ -387,6 +391,7 @@ const styles = StyleSheet.create({
     },
     storesRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         gap: spacing[2],
     },
     section: {

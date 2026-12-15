@@ -186,6 +186,44 @@ export const mockProducts: Product[] = [
         addedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
         category: 'Electronics',
     },
+    {
+        id: '9',
+        name: 'Charlotte Tilbury Pillow Talk Matte Revolution Lipstick',
+        imageUrl: 'https://images.unsplash.com/photo-1586495777744-4413f21062fa?w=400&h=400&fit=crop',
+        store: 'nykaa',
+        url: 'https://www.nykaa.com/charlotte-tilbury-matte-revolution/p/974680',
+        currentPrice: 3150,
+        originalPrice: 3650,
+        ...(() => {
+            const history = generatePriceHistory(3450, 90, 0.08);
+            history[history.length - 1].price = 3150;
+            return { priceHistory: history, ...getMinMax(history) };
+        })(),
+        currency: '₹',
+        targetPrice: 2950,
+        lastChecked: new Date().toISOString(),
+        addedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+        category: 'Beauty',
+    },
+    {
+        id: '10',
+        name: 'Savana Ruched Satin Midi Dress - Midnight Blue',
+        imageUrl: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=400&h=400&fit=crop',
+        store: 'savana',
+        url: 'https://www.savana.com/products/ruched-satin-midi-dress',
+        currentPrice: 1890,
+        originalPrice: 2490,
+        ...(() => {
+            const history = generatePriceHistory(2250, 90, 0.12);
+            history[history.length - 1].price = 1890;
+            return { priceHistory: history, ...getMinMax(history) };
+        })(),
+        currency: '₹',
+        targetPrice: 1650,
+        lastChecked: new Date().toISOString(),
+        addedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+        category: 'Fashion',
+    },
 ];
 
 export const getProductById = (id: string): Product | undefined => {
@@ -197,6 +235,8 @@ export const getStoreDisplayName = (store: Store): string => {
         amazon: 'Amazon',
         flipkart: 'Flipkart',
         myntra: 'Myntra',
+        nykaa: 'Nykaa',
+        savana: 'Savana',
     };
     return names[store];
 };

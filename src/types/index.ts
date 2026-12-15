@@ -1,5 +1,5 @@
 // Store types
-export type Store = 'amazon' | 'flipkart' | 'myntra';
+export type Store = 'amazon' | 'flipkart' | 'myntra' | 'nykaa' | 'savana';
 
 export interface PricePoint {
     date: string; // ISO date string

@@ -67,9 +67,11 @@ export const StoreBadge: React.FC<StoreBadgeProps> = ({ store, size = 'sm' }) =>
         amazon: { color: colors.amazon, name: 'AMAZON' },
         flipkart: { color: colors.flipkart, name: 'FLIPKART' },
         myntra: { color: colors.myntra, name: 'MYNTRA' },
+        nykaa: { color: colors.nykaa, name: 'NYKAA' },
+        savana: { color: colors.savana, name: 'SAVANA' },
     };
 
-    const config = storeConfig[store];
+    const config = storeConfig[store] || { color: colors.primary, name: String(store).toUpperCase() };
     const sizeStyles = sizeStyleMap[size];
 
     return (
@@ -79,7 +81,7 @@ export const StoreBadge: React.FC<StoreBadgeProps> = ({ store, size = 'sm' }) =>
                 styles.storeBadge,
                 sizeStyles.badge,
                 {
-                    backgroundColor: 'rgba(11, 11, 10, 0.72)',
+                    backgroundColor: 'rgba(7, 13, 24, 0.78)',
                     borderColor: `${config.color}45`,
                 },
             ]}

@@ -78,7 +78,7 @@ router.post('/preview', async (req: Request, res: Response) => {
         if (!store) {
             return res.status(400).json({
                 success: false,
-                error: 'Unsupported store. We support Amazon, Flipkart, and Myntra.',
+                error: 'Unsupported store. We support Amazon, Flipkart, Myntra, Nykaa, and Savana.',
             });
         }
 
@@ -133,7 +133,7 @@ router.post('/', async (req: Request, res: Response) => {
         if (!store) {
             return res.status(400).json({
                 success: false,
-                error: 'Unsupported store. We support Amazon, Flipkart, and Myntra.',
+                error: 'Unsupported store. We support Amazon, Flipkart, Myntra, Nykaa, and Savana.',
             });
         }
 

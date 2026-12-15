@@ -18,7 +18,7 @@ export const AmbientBackdrop: React.FC<AmbientBackdropProps> = ({
     return (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
             <LinearGradient
-                colors={[colors.background, '#100F0D', colors.background]}
+                colors={[colors.background, '#0B1528', colors.background]}
                 locations={[0, 0.5, 1]}
                 style={StyleSheet.absoluteFill}
             />
@@ -40,7 +40,7 @@ export const AmbientBackdrop: React.FC<AmbientBackdropProps> = ({
                             <Path
                                 d="M 36 0 L 0 0 0 36"
                                 fill="none"
-                                stroke="rgba(245, 240, 230, 0.028)"
+                                stroke="rgba(186, 214, 255, 0.032)"
                                 strokeWidth="1"
                             />
                         </Pattern>

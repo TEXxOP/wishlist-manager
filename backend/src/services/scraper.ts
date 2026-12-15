@@ -6,7 +6,7 @@ export interface ScrapedProduct {
     imageUrl: string;
     currentPrice: number;
     originalPrice?: number;
-    store: 'amazon' | 'flipkart' | 'myntra';
+    store: 'amazon' | 'flipkart' | 'myntra' | 'nykaa' | 'savana';
 }
 
 // User agent to simulate browser request
@@ -15,13 +15,15 @@ const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
 /**
  * Detect store from URL
  */
-export const detectStore = (url: string): 'amazon' | 'flipkart' | 'myntra' | null => {
+export const detectStore = (url: string): 'amazon' | 'flipkart' | 'myntra' | 'nykaa' | 'savana' | null => {
     const lowerUrl = url.toLowerCase();
     // Amazon: amazon.in, amazon.com, amzn.in, amzn.to, a.co
     if (lowerUrl.includes('amazon') || lowerUrl.includes('amzn') || lowerUrl.includes('a.co/')) return 'amazon';
     // Flipkart: flipkart.com, fkrt.it
     if (lowerUrl.includes('flipkart') || lowerUrl.includes('fkrt.it')) return 'flipkart';
-    if (lowerUrl.includes('myntra.com')) return 'myntra';
+    if (lowerUrl.includes('myntra')) return 'myntra';
+    if (lowerUrl.includes('nykaa')) return 'nykaa';
+    if (lowerUrl.includes('savana')) return 'savana';
     return null;
 };
 
@@ -347,13 +349,193 @@ const scrapeMyntra = async (url: string): Promise<ScrapedProduct> => {
 };
 
 /**
+ * Shared helper for extracting JSON-LD / OpenGraph / embedded JSON product metadata
+ */
+const extractGenericProductData = (
+    $: cheerio.CheerioAPI,
+    store: 'nykaa' | 'savana'
+): ScrapedProduct => {
+    let name =
+        $('meta[property="og:title"]').attr('content')?.trim() ||
+        $('h1').first().text().trim() ||
+        $('title').text().split('|')[0].trim() ||
+        '';
+    let imageUrl =
+        $('meta[property="og:image"]').attr('content')?.trim() ||
+        $('meta[name="twitter:image"]').attr('content')?.trim() ||
+        '';
+    let currentPrice = 0;
+    let originalPrice: number | undefined;
+
+    // 1. Try JSON-LD structured data
+    $('script[type="application/ld+json"]').each((_, el) => {
+        if (currentPrice > 0) return;
+        const raw = $(el).html();
+        if (!raw) return;
+        try {
+            const parsed = JSON.parse(raw);
+            const items = Array.isArray(parsed) ? parsed : [parsed, ...(parsed['@graph'] || [])];
+            for (const item of items) {
+                if (!item || typeof item !== 'object') continue;
+                const typeVal = String(item['@type'] || '').toLowerCase();
+                if (!typeVal.includes('product')) continue;
+
+                if (!name && item.name) name = String(item.name).trim();
+                if (!imageUrl && item.image) {
+                    imageUrl = Array.isArray(item.image) ? String(item.image[0]) : String(item.image);
+                }
+
+                const offers = Array.isArray(item.offers) ? item.offers[0] : item.offers;
+                if (offers) {
+                    const p = parseFloat(String(offers.price ?? offers.lowPrice ?? '0').replace(/[₹,\s]/g, ''));
+                    if (!isNaN(p) && p > 0) currentPrice = Math.round(p);
+                    const high = parseFloat(String(offers.highPrice ?? '0').replace(/[₹,\s]/g, ''));
+                    if (!isNaN(high) && high > currentPrice) originalPrice = Math.round(high);
+                }
+            }
+        } catch {
+            // Ignore malformed JSON-LD blocks
+        }
+    });
+
+    // 2. Try OpenGraph price meta
+    if (currentPrice === 0) {
+        const metaPrice =
+            $('meta[property="product:price:amount"]').attr('content') ||
+            $('meta[property="og:price:amount"]').attr('content') ||
+            '';
+        const parsedMeta = parseFloat(metaPrice.replace(/[₹,\s]/g, ''));
+        if (!isNaN(parsedMeta) && parsedMeta > 0) {
+            currentPrice = Math.round(parsedMeta);
+        }
+    }
+
+    // 3. Scan embedded SSR/JSON scripts (__PRELOADED_STATE__, __NEXT_DATA__, etc.)
+    if (currentPrice === 0 || !name || !imageUrl) {
+        $('script').each((_, script) => {
+            if (currentPrice > 0 && name && imageUrl) return;
+            const content = $(script).html() || '';
+            if (!content || content.length < 40) return;
+
+            if (currentPrice === 0) {
+                const pricePatterns = [
+                    /["'](?:offerPrice|finalPrice|discountedPrice|salePrice|sellingPrice|sp|retailPrice)["']\s*:\s*["']?(\d+(?:\.\d+)?)["']?/i,
+                    /["']price["']\s*:\s*["']?(\d+(?:\.\d+)?)["']?/i,
+                ];
+                for (const regex of pricePatterns) {
+                    const m = content.match(regex);
+                    if (m) {
+                        const val = Math.round(parseFloat(m[1]));
+                        if (!isNaN(val) && val >= 10) {
+                            currentPrice = val;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (!originalPrice && currentPrice > 0) {
+                const mrpMatch = content.match(
+                    /["'](?:mrp|originalPrice|marketPrice|strikePrice)["']\s*:\s*["']?(\d+(?:\.\d+)?)["']?/i
+                );
+                if (mrpMatch) {
+                    const mrp = Math.round(parseFloat(mrpMatch[1]));
+                    if (!isNaN(mrp) && mrp > currentPrice && mrp < currentPrice * 4) {
+                        originalPrice = mrp;
+                    }
+                }
+            }
+
+            if (!name || name === 'Unknown Product') {
+                const titleMatch = content.match(
+                    /["'](?:productName|goodsName|title|name)["']\s*:\s*["']([^"']{4,120})["']/
+                );
+                if (titleMatch) name = titleMatch[1].trim();
+            }
+
+            if (!imageUrl) {
+                const imgMatch = content.match(
+                    /["'](?:imageUrl|mainImg|coverImage|searchImage|image)["']\s*:\s*["'](https?:\/\/[^"']+)["']/
+                );
+                if (imgMatch) imageUrl = imgMatch[1];
+            }
+        });
+    }
+
+    // 4. Visible DOM ₹ price fallback
+    if (currentPrice === 0) {
+        const bodyPriceText =
+            $('[class*="price" i], [data-testid*="price" i]').first().text() || '';
+        const m = bodyPriceText.match(/₹\s*([\d,]+)/);
+        if (m) {
+            const parsed = Math.round(parseFloat(m[1].replace(/,/g, '')));
+            if (!isNaN(parsed) && parsed >= 10) currentPrice = parsed;
+        }
+    }
+
+    return {
+        name: name || 'Unknown Product',
+        imageUrl: imageUrl || 'https://via.placeholder.com/400',
+        currentPrice,
+        originalPrice,
+        store,
+    };
+};
+
+/**
+ * Scrape product from Nykaa / Nykaa Fashion
+ */
+const scrapeNykaa = async (url: string): Promise<ScrapedProduct> => {
+    try {
+        await delay(Math.random() * 400 + 250);
+        const { data } = await axios.get(url, {
+            headers: {
+                'User-Agent': USER_AGENT,
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'Accept-Language': 'en-IN,en;q=0.9',
+            },
+            timeout: 15000,
+            maxRedirects: 5,
+        });
+        const $ = cheerio.load(data);
+        return extractGenericProductData($, 'nykaa');
+    } catch (error: any) {
+        console.error('Nykaa scraping error:', error.message || error);
+        throw new Error('Failed to scrape Nykaa product. Please try again.');
+    }
+};
+
+/**
+ * Scrape product from Savana
+ */
+const scrapeSavana = async (url: string): Promise<ScrapedProduct> => {
+    try {
+        await delay(Math.random() * 400 + 250);
+        const { data } = await axios.get(url, {
+            headers: {
+                'User-Agent': USER_AGENT,
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'Accept-Language': 'en-IN,en;q=0.9',
+            },
+            timeout: 15000,
+            maxRedirects: 5,
+        });
+        const $ = cheerio.load(data);
+        return extractGenericProductData($, 'savana');
+    } catch (error: any) {
+        console.error('Savana scraping error:', error.message || error);
+        throw new Error('Failed to scrape Savana product. Please try again.');
+    }
+};
+
+/**
  * Main scraping function - routes to appropriate scraper
  */
 export const scrapeProduct = async (url: string): Promise<ScrapedProduct> => {
     const store = detectStore(url);
 
     if (!store) {
-        throw new Error('Unsupported store. We support Amazon, Flipkart, and Myntra.');
+        throw new Error('Unsupported store. We support Amazon, Flipkart, Myntra, Nykaa, and Savana.');
     }
 
     switch (store) {
@@ -363,6 +545,10 @@ export const scrapeProduct = async (url: string): Promise<ScrapedProduct> => {
             return scrapeFlipkart(url);
         case 'myntra':
             return scrapeMyntra(url);
+        case 'nykaa':
+            return scrapeNykaa(url);
+        case 'savana':
+            return scrapeSavana(url);
         default:
             throw new Error('Unknown store');
     }

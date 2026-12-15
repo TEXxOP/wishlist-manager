@@ -9,6 +9,7 @@ import {
     Switch,
     Linking,
     Animated,
+    Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -157,8 +158,6 @@ export const SettingsScreen: React.FC = () => {
         logout();
     };
 
-    const userInitial = user?.name ? user.name.trim().charAt(0).toUpperCase() : null;
-
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" />
@@ -181,16 +180,16 @@ export const SettingsScreen: React.FC = () => {
                 <Animated.View style={{ opacity: fadeAnim }}>
                     <Card style={styles.profileCard} variant="editorial">
                         <View style={styles.profileAvatar}>
-                            {userInitial ? (
-                                <Text style={styles.profileInitial}>{userInitial}</Text>
-                            ) : (
-                                <Ionicons name="person-outline" size={26} color={colors.primary} />
-                            )}
+                            <Image
+                                source={require('../../assets/shelly-1.jpg')}
+                                style={styles.profileAvatarImage}
+                                resizeMode="cover"
+                            />
                         </View>
                         <View style={styles.profileInfo}>
-                            <Text style={styles.profileName}>{user?.name || 'Guest Session'}</Text>
+                            <Text style={styles.profileName}>{user?.name || 'Shelly'}</Text>
                             <Text style={styles.profileEmail}>
-                                {user?.email || 'Sign in to sync across devices'}
+                                {user?.email || 'Shelly\'s Wishlist Manager'}
                             </Text>
                         </View>
                         <TouchableOpacity
@@ -203,6 +202,27 @@ export const SettingsScreen: React.FC = () => {
                             </Text>
                         </TouchableOpacity>
                     </Card>
+                </Animated.View>
+
+                {/* Shelly's Gallery */}
+                <Animated.View style={{ opacity: fadeAnim }}>
+                    <Text style={styles.sectionTitle}>SHELLY&apos;S GALLERY</Text>
+                    <View style={styles.galleryRow}>
+                        <View style={styles.galleryCard}>
+                            <Image
+                                source={require('../../assets/shelly-1.jpg')}
+                                style={styles.galleryImage}
+                                resizeMode="cover"
+                            />
+                        </View>
+                        <View style={styles.galleryCard}>
+                            <Image
+                                source={require('../../assets/shelly-2.jpg')}
+                                style={styles.galleryImage}
+                                resizeMode="cover"
+                            />
+                        </View>
+                    </View>
                 </Animated.View>
 
                 {/* Server Connection */}
@@ -341,6 +361,28 @@ export const SettingsScreen: React.FC = () => {
                             </View>
                             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
                         </View>
+                        <View style={styles.divider} />
+                        <View style={styles.settingRow}>
+                            <View style={[styles.settingIcon, { backgroundColor: `${colors.nykaa}16`, borderColor: `${colors.nykaa}30` }]}>
+                                <Text style={[styles.storeInitial, { color: colors.nykaa }]}>N</Text>
+                            </View>
+                            <View style={styles.settingContent}>
+                                <Text style={styles.settingTitle}>Nykaa &amp; Nykaa Fashion</Text>
+                                <Text style={styles.settingSubtitle}>nykaa.com · nykaafashion.com</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                        </View>
+                        <View style={styles.divider} />
+                        <View style={styles.settingRow}>
+                            <View style={[styles.settingIcon, { backgroundColor: `${colors.savana}16`, borderColor: `${colors.savana}30` }]}>
+                                <Text style={[styles.storeInitial, { color: colors.savana }]}>S</Text>
+                            </View>
+                            <View style={styles.settingContent}>
+                                <Text style={styles.settingTitle}>Savana</Text>
+                                <Text style={styles.settingSubtitle}>savana.com</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                        </View>
                     </Card>
                 </Animated.View>
 
@@ -433,14 +475,36 @@ const styles = StyleSheet.create({
         gap: spacing[3],
     },
     profileAvatar: {
-        width: 52,
-        height: 52,
-        borderRadius: 26,
+        width: 54,
+        height: 54,
+        borderRadius: 27,
         backgroundColor: colors.primaryMuted,
-        borderWidth: 1,
-        borderColor: colors.borderFocus,
+        borderWidth: 1.5,
+        borderColor: colors.primary,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
+    },
+    profileAvatarImage: {
+        width: '100%',
+        height: '100%',
+    },
+    galleryRow: {
+        flexDirection: 'row',
+        gap: spacing[3],
+    },
+    galleryCard: {
+        flex: 1,
+        height: 170,
+        borderRadius: borderRadius.xl,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: colors.borderLight,
+        backgroundColor: colors.surface,
+    },
+    galleryImage: {
+        width: '100%',
+        height: '100%',
     },
     profileInitial: {
         fontFamily: fonts.displayBold,

@@ -9,7 +9,7 @@ export interface IProduct extends Document {
     userId: string;
     name: string;
     imageUrl: string;
-    store: 'amazon' | 'flipkart' | 'myntra';
+    store: 'amazon' | 'flipkart' | 'myntra' | 'nykaa' | 'savana';
     url: string;
     currentPrice: number;
     originalPrice?: number;
@@ -33,7 +33,7 @@ const ProductSchema = new Schema<IProduct>({
     imageUrl: { type: String, required: true },
     store: {
         type: String,
-        enum: ['amazon', 'flipkart', 'myntra'],
+        enum: ['amazon', 'flipkart', 'myntra', 'nykaa', 'savana'],
         required: true
     },
     url: { type: String, required: true },

@@ -1,6 +1,6 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Product } from '../types';
+import { Product, Store } from '../types';
 
 const API_URL_STORAGE_KEY = '@pricetracker/api_base_url';
 
@@ -143,7 +143,7 @@ export const productsApi = {
         imageUrl: string;
         currentPrice: number;
         originalPrice?: number;
-        store: 'amazon' | 'flipkart' | 'myntra';
+        store: Store;
         url: string;
     }> => {
         await initApiBaseUrl();
@@ -152,7 +152,7 @@ export const productsApi = {
             imageUrl: string;
             currentPrice: number;
             originalPrice?: number;
-            store: 'amazon' | 'flipkart' | 'myntra';
+            store: Store;
             url: string;
         }>>('/api/products/preview', { url });
         if (!response.data.success) {

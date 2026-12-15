@@ -142,7 +142,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     <Image source={{ uri: product.imageUrl }} style={styles.gridImage} />
 
                     <LinearGradient
-                        colors={['rgba(11,11,10,0.25)', 'transparent', 'rgba(11,11,10,0.75)']}
+                        colors={['rgba(7,13,24,0.28)', 'transparent', 'rgba(7,13,24,0.78)']}
                         locations={[0, 0.45, 1]}
                         style={StyleSheet.absoluteFill}
                     />
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
         width: 24,
         height: 24,
         borderRadius: 12,
-        backgroundColor: 'rgba(11, 11, 10, 0.72)',
+        backgroundColor: 'rgba(7, 13, 24, 0.76)',
         borderWidth: 1,
         borderColor: colors.borderLight,
         alignItems: 'center',

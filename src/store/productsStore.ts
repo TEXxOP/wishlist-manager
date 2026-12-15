@@ -35,6 +35,8 @@ const detectStoreFromUrl = (inputUrl: string): Store => {
     const lower = inputUrl.toLowerCase();
     if (lower.includes('flipkart') || lower.includes('fkrt.it')) return 'flipkart';
     if (lower.includes('myntra')) return 'myntra';
+    if (lower.includes('nykaa')) return 'nykaa';
+    if (lower.includes('savana')) return 'savana';
     return 'amazon';
 };
 
@@ -45,7 +47,7 @@ const extractTitleFromUrl = (inputUrl: string, store: Store): string => {
         const candidate = segments.find(
             (seg) =>
                 seg.length > 5 &&
-                !['dp', 'gp', 'product', 'p', 'buy', 'www.amazon.in', 'www.flipkart.com', 'www.myntra.com', 'amazon.in', 'flipkart.com', 'myntra.com'].includes(seg.toLowerCase()) &&
+                !['dp', 'gp', 'product', 'p', 'buy', 'www.amazon.in', 'www.flipkart.com', 'www.myntra.com', 'www.nykaa.com', 'www.nykaafashion.com', 'www.savana.com', 'amazon.in', 'flipkart.com', 'myntra.com', 'nykaa.com', 'nykaafashion.com', 'savana.com'].includes(seg.toLowerCase()) &&
                 !/^[A-Z0-9]{10}$/.test(seg)
         );
         if (candidate) {

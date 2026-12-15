@@ -122,7 +122,7 @@ export const ProductDetailScreen: React.FC = () => {
                         resizeMode="cover"
                     />
                     <LinearGradient
-                        colors={['rgba(11,11,10,0.35)', 'transparent', colors.background]}
+                        colors={['rgba(7,13,24,0.38)', 'transparent', colors.background]}
                         locations={[0, 0.45, 1]}
                         style={StyleSheet.absoluteFill}
                     />
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
         width: 42,
         height: 42,
         borderRadius: 21,
-        backgroundColor: 'rgba(11, 11, 10, 0.72)',
+        backgroundColor: 'rgba(7, 13, 24, 0.76)',
         borderWidth: 1,
         borderColor: colors.borderLight,
         alignItems: 'center',
@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
     buyButtonBlur: {
         borderTopWidth: 1,
         borderTopColor: colors.borderLight,
-        backgroundColor: 'rgba(11, 11, 10, 0.86)',
+        backgroundColor: 'rgba(7, 13, 24, 0.88)',
     },
     buyButtonSafeArea: {
         paddingTop: spacing[3],

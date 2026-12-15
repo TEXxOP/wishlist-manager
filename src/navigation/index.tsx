@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     },
     tabBar: {
         flexDirection: 'row',
-        backgroundColor: 'rgba(21, 20, 18, 0.90)',
+        backgroundColor: 'rgba(14, 23, 41, 0.92)',
         paddingVertical: 10,
         paddingHorizontal: 8,
     },

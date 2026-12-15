@@ -42,7 +42,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
     if (borderGradient) {
         return (
             <LinearGradient
-                colors={['rgba(200, 241, 53, 0.35)', 'rgba(232, 155, 60, 0.14)']}
+                colors={['rgba(56, 189, 248, 0.38)', 'rgba(96, 165, 250, 0.14)']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.gradientBorder}
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
     blurContainer: {
         borderRadius: borderRadius.xl,
         overflow: 'hidden',
-        backgroundColor: 'rgba(21, 20, 18, 0.78)',
+        backgroundColor: 'rgba(14, 23, 41, 0.80)',
         borderWidth: 1,
         borderColor: colors.border,
     },

@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
         width: 72,
         height: 72,
         borderRadius: 22,
-        backgroundColor: '#090907',
+        backgroundColor: '#070D18',
         borderWidth: 1,
         borderColor: colors.borderFocus,
         alignItems: 'center',

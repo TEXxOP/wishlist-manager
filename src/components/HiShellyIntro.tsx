@@ -267,8 +267,9 @@ export const HiShellyIntro: React.FC<HiShellyIntroProps> = ({ onFinish }) => {
                             ]}
                         >
                             <Image
-                                source={require('../../assets/icon.png')}
+                                source={require('../../assets/shelly-1.jpg')}
                                 style={styles.logoImage}
+                                resizeMode="cover"
                             />
                         </Animated.View>
                     </View>
@@ -361,27 +362,27 @@ const styles = StyleSheet.create({
     },
     ringOuter: {
         position: 'absolute',
-        width: 192,
-        height: 192,
-        borderRadius: 96,
+        width: 204,
+        height: 204,
+        borderRadius: 102,
         borderWidth: 1,
-        borderColor: 'rgba(200, 241, 53, 0.16)',
+        borderColor: 'rgba(56, 189, 248, 0.20)',
     },
     ringInner: {
         position: 'absolute',
-        width: 146,
-        height: 146,
-        borderRadius: 73,
+        width: 158,
+        height: 158,
+        borderRadius: 79,
         borderWidth: 1,
-        borderColor: 'rgba(200, 241, 53, 0.34)',
+        borderColor: 'rgba(56, 189, 248, 0.42)',
     },
     logoCard: {
-        width: 102,
-        height: 102,
-        borderRadius: 28,
-        backgroundColor: '#090907',
-        borderWidth: 1.5,
-        borderColor: colors.borderFocus,
+        width: 116,
+        height: 116,
+        borderRadius: 58,
+        backgroundColor: '#070D18',
+        borderWidth: 2,
+        borderColor: colors.primary,
         overflow: 'hidden',
         ...shadows.glow,
     },
