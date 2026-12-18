@@ -8,6 +8,8 @@ import {
     StatusBar,
     Image,
     Animated,
+    Alert,
+    Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,80 +23,28 @@ import { StoreBadge } from '../components/ui/Badge';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
 import { fonts, fontSizes } from '../theme/typography';
+import { useProductsStore } from '../store/productsStore';
 import { formatPrice } from '../utils/formatters';
 import { RootStackParamList } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-const trendingProducts = [
-    {
-        id: '101',
-        name: 'Apple AirPods Pro (2nd Gen)',
-        imageUrl: 'https://images.unsplash.com/photo-1588423771073-b8903fbb85b5?w=400&h=400&fit=crop',
-        store: 'amazon' as const,
-        currentPrice: 24900,
-        originalPrice: 26900,
-        discount: 7,
-        trackingCount: 12500,
-    },
-    {
-        id: '102',
-        name: 'Samsung Galaxy S24 Ultra 5G',
-        imageUrl: 'https://images.unsplash.com/photo-1610945265064-0e34e5519bbf?w=400&h=400&fit=crop',
-        store: 'flipkart' as const,
-        currentPrice: 129999,
-        originalPrice: 144999,
-        discount: 10,
-        trackingCount: 8700,
-    },
-    {
-        id: '103',
-        name: 'Nike Dunk Low Retro',
-        imageUrl: 'https://images.unsplash.com/photo-1597045566677-8cf032ed6634?w=400&h=400&fit=crop',
-        store: 'myntra' as const,
-        currentPrice: 8695,
-        originalPrice: 9695,
-        discount: 10,
-        trackingCount: 4200,
-    },
-    {
-        id: '104',
-        name: 'Charlotte Tilbury Pillow Talk Lip Kit',
-        imageUrl: 'https://images.unsplash.com/photo-1586495777744-4413f21062fa?w=400&h=400&fit=crop',
-        store: 'nykaa' as const,
-        currentPrice: 3150,
-        originalPrice: 3650,
-        discount: 14,
-        trackingCount: 6400,
-    },
-    {
-        id: '105',
-        name: 'Savana Ruched Satin Midi Dress',
-        imageUrl: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=400&h=400&fit=crop',
-        store: 'savana' as const,
-        currentPrice: 1890,
-        originalPrice: 2490,
-        discount: 24,
-        trackingCount: 5100,
-    },
-];
-
 const topDeals = [
     {
         id: 'd1',
-        title: 'Amazon Great Indian Festival',
-        subtitle: 'Up to 80% off flagship electronics',
+        title: 'Amazon India',
+        subtitle: 'Browse today’s deals',
         imageUrl: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=800&h=400&fit=crop',
         store: 'amazon' as const,
-        endsIn: '2D LEFT',
+        url: 'https://www.amazon.in/deals',
     },
     {
         id: 'd2',
-        title: 'Flipkart Big Billion Days',
-        subtitle: 'Annual smartphone & laptop markdowns',
+        title: 'Flipkart',
+        subtitle: 'Shop electronics, fashion and more',
         imageUrl: 'https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=800&h=400&fit=crop',
         store: 'flipkart' as const,
-        endsIn: '5D LEFT',
+        url: 'https://www.flipkart.com/',
     },
 ];
 
@@ -109,6 +59,13 @@ const categories = [
 
 export const ExploreScreen: React.FC = () => {
     const navigation = useNavigation<NavigationProp>();
+    const products = useProductsStore(state => state.products);
+    const drops = products.filter(p => p.currentPrice < p.highestPrice)
+        .map(p => ({ ...p, discount: Math.round(100 * (1 - p.currentPrice / p.highestPrice)) }))
+        .sort((a, b) => b.discount - a.discount).slice(0, 5);
+    const openStore = (url: string) => {
+        Linking.openURL(url).catch(() => Alert.alert('Could not open the store.'));
+    };
     const fadeAnim = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
@@ -150,11 +107,11 @@ export const ExploreScreen: React.FC = () => {
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
-                {/* Live Sale Events */}
+                {/* Shop deals */}
                 <Animated.View style={{ opacity: fadeAnim }}>
                     <View style={styles.sectionHeader}>
-                        <Text style={styles.sectionTitle}>Live Sale Events</Text>
-                        <Text style={styles.sectionTag}>ACTIVE</Text>
+                        <Text style={styles.sectionTitle}>Shop deals</Text>
+                        <Text style={styles.sectionTag}>RETAILERS</Text>
                     </View>
                     <ScrollView
                         horizontal
@@ -165,7 +122,7 @@ export const ExploreScreen: React.FC = () => {
                             <TouchableOpacity
                                 key={deal.id}
                                 style={styles.dealCard}
-                                onPress={handleTrackNew}
+                                onPress={() => openStore(deal.url)}
                                 activeOpacity={0.9}
                             >
                                 <Image source={{ uri: deal.imageUrl }} style={styles.dealImage} />
@@ -176,8 +133,8 @@ export const ExploreScreen: React.FC = () => {
                                     <View style={styles.dealTopRow}>
                                         <StoreBadge store={deal.store} size="sm" />
                                         <View style={styles.countdownPill}>
-                                            <Ionicons name="time-outline" size={11} color={colors.textInverse} />
-                                            <Text style={styles.dealEnds}>{deal.endsIn}</Text>
+                                            <Ionicons name="open-outline" size={11} color={colors.textInverse} />
+                                            <Text style={styles.dealEnds}>OPEN</Text>
                                         </View>
                                     </View>
                                     <View style={styles.dealContent}>
@@ -190,17 +147,25 @@ export const ExploreScreen: React.FC = () => {
                     </ScrollView>
                 </Animated.View>
 
-                {/* Trending Products */}
+                {/* Wishlist price changes */}
                 <Animated.View style={{ opacity: fadeAnim }}>
                     <View style={styles.sectionHeader}>
-                        <Text style={styles.sectionTitle}>Most Tracked</Text>
+                        <Text style={styles.sectionTitle}>Biggest drops</Text>
                         <TouchableOpacity onPress={handleTrackNew}>
                             <Text style={styles.seeAll}>+ Track URL</Text>
                         </TouchableOpacity>
                     </View>
 
                     <View style={styles.trendingList}>
-                        {trendingProducts.map((product, index) => (
+                        {!drops.length && (
+                            <Card style={styles.trendingCard} variant="editorial">
+                                <Ionicons name="trending-down" color={colors.success} size={22} />
+                                <Text style={[styles.trendingName, { flex: 1 }]}>
+                                    Price drops from your wishlist will appear here. Share a product from a store to start tracking.
+                                </Text>
+                            </Card>
+                        )}
+                        {drops.map((product, index) => (
                             <Card key={product.id} style={styles.trendingCard} variant="editorial">
                                 <Text style={styles.rankNumber}>0{index + 1}</Text>
                                 <Image source={{ uri: product.imageUrl }} style={styles.trendingImage} />
@@ -222,16 +187,16 @@ export const ExploreScreen: React.FC = () => {
                                     <View style={styles.trackingCount}>
                                         <Ionicons name="eye-outline" size={12} color={colors.textMuted} />
                                         <Text style={styles.trackingText}>
-                                            {product.trackingCount.toLocaleString()} watchers
+                                            High of {formatPrice(product.highestPrice)}
                                         </Text>
                                     </View>
                                 </View>
                                 <TouchableOpacity
                                     style={styles.addButton}
-                                    onPress={handleTrackNew}
+                                    onPress={() => navigation.navigate('ProductDetail', { productId: product.id })}
                                     activeOpacity={0.8}
                                 >
-                                    <Ionicons name="add" size={20} color={colors.textInverse} />
+                                    <Ionicons name="chevron-forward" size={20} color={colors.textInverse} />
                                 </TouchableOpacity>
                             </Card>
                         ))}
@@ -242,14 +207,14 @@ export const ExploreScreen: React.FC = () => {
                 <Animated.View style={{ opacity: fadeAnim }}>
                     <View style={styles.sectionHeader}>
                         <Text style={styles.sectionTitle}>Departments</Text>
-                        <Text style={styles.sectionTag}>6 CATEGORIES</Text>
+                        <Text style={styles.sectionTag}>AMAZON INDIA</Text>
                     </View>
                     <View style={styles.categoriesGrid}>
                         {categories.map((category) => (
                             <TouchableOpacity
                                 key={category.name}
                                 style={styles.categoryCard}
-                                onPress={handleTrackNew}
+                                onPress={() => openStore('https://www.amazon.in/s?k=' + encodeURIComponent(category.name))}
                                 activeOpacity={0.8}
                             >
                                 <View style={[styles.categoryIcon, { backgroundColor: `${category.color}18`, borderColor: `${category.color}35` }]}>

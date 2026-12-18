@@ -1,123 +1,71 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { useShallow } from 'zustand/react/shallow';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from '../types';
-import { alertsApi, isNetworkError } from '../services/api';
-import { mockAlerts } from '../data/mockAlerts';
+import { alertsApi } from '../services/api';
 
 interface AlertsState {
+    owner: string | null;
     alerts: Alert[];
     isLoading: boolean;
-    hasSeededDemo: boolean;
     error: string | null;
     filter: 'all' | 'price_drop' | 'target_reached' | 'deal';
-
-    // Actions
     fetchAlerts: () => Promise<void>;
     markAsRead: (id: string) => Promise<void>;
     markAllAsRead: () => Promise<void>;
     deleteAlert: (id: string) => Promise<void>;
-    setFilter: (filter: 'all' | 'price_drop' | 'target_reached' | 'deal') => void;
-    addAlert: (alert: Alert) => void;
+    setFilter: (filter: AlertsState['filter']) => void;
 }
 
-export const useAlertsStore = create<AlertsState>()(
-    persist(
-        (set, get) => ({
-            alerts: [],
-            isLoading: false,
-            hasSeededDemo: false,
-            error: null,
-            filter: 'all',
-
-            fetchAlerts: async () => {
-                set({ isLoading: true, error: null });
-                try {
-                    const alerts = await alertsApi.getAll();
-                    set({ alerts, isLoading: false, error: null });
-                } catch (error: any) {
-                    if (isNetworkError(error)) {
-                        const { alerts, hasSeededDemo } = get();
-                        set({
-                            alerts: alerts.length > 0 ? alerts : hasSeededDemo ? [] : mockAlerts,
-                            hasSeededDemo: true,
-                            isLoading: false,
-                            error: null,
-                        });
-                        return;
-                    }
-                    set({ error: error.message, isLoading: false });
-                }
-            },
-
-            markAsRead: async (id) => {
-                set((state) => ({
-                    alerts: state.alerts.map((a) =>
-                        a.id === id ? { ...a, isRead: true } : a
-                    ),
-                }));
-                try {
-                    await alertsApi.markAsRead(id);
-                } catch (error) {
-                    if (!isNetworkError(error)) {
-                        console.error('Failed to mark alert as read:', error);
-                    }
-                }
-            },
-
-            markAllAsRead: async () => {
-                set((state) => ({
-                    alerts: state.alerts.map((a) => ({ ...a, isRead: true })),
-                }));
-                try {
-                    await alertsApi.markAllAsRead();
-                } catch (error) {
-                    if (!isNetworkError(error)) {
-                        console.error('Failed to mark all alerts as read:', error);
-                    }
-                }
-            },
-
-            deleteAlert: async (id) => {
-                set((state) => ({
-                    alerts: state.alerts.filter((a) => a.id !== id),
-                }));
-                try {
-                    await alertsApi.delete(id);
-                } catch (error) {
-                    if (!isNetworkError(error)) {
-                        console.error('Failed to delete alert:', error);
-                    }
-                }
-            },
-
-            setFilter: (filter) => {
-                set({ filter });
-            },
-
-            addAlert: (alert) => {
-                set((state) => ({
-                    alerts: [alert, ...state.alerts],
-                }));
-            },
-        }),
-        {
-            name: 'alerts-storage',
-            storage: createJSONStorage(() => AsyncStorage),
-            partialize: (state) => ({
-                alerts: state.alerts,
-                hasSeededDemo: state.hasSeededDemo,
-            }),
+let revision = 0;
+export const useAlertsStore = create<AlertsState>()(persist((set, get) => {
+    const mutate = async (request: Promise<void>, change: (alerts: Alert[]) => Alert[]) => {
+        const owner = get().owner;
+        try {
+            await request;
+            if (get().owner !== owner) return;
+            revision++;
+            set({ alerts: change(get().alerts), isLoading: false, error: null });
+        } catch (error: any) {
+            if (get().owner === owner) set({ error: error.message });
         }
-    )
-);
+    };
+    return {
+        owner: null,
+        alerts: [],
+        isLoading: false,
+        error: null,
+        filter: 'all',
+        fetchAlerts: async () => {
+            const owner = get().owner;
+            const request = ++revision;
+            set({ isLoading: true, error: null });
+            try {
+                const alerts = await alertsApi.getAll();
+                if (owner === get().owner && request === revision) set({ alerts, isLoading: false });
+            } catch (error: any) {
+                if (owner === get().owner && request === revision) set({ error: error.message, isLoading: false });
+            }
+        },
+        markAsRead: id => mutate(alertsApi.markAsRead(id),
+            list => list.map(a => a.id === id ? { ...a, isRead: true } : a)),
+        markAllAsRead: () => mutate(alertsApi.markAllAsRead(),
+            list => list.map(a => ({ ...a, isRead: true }))),
+        deleteAlert: id => mutate(alertsApi.delete(id), list => list.filter(a => a.id !== id)),
+        setFilter: filter => set({ filter }),
+    };
+}, {
+    name: 'alerts-storage',
+    skipHydration: true,
+    storage: createJSONStorage(() => AsyncStorage),
+    partialize: ({ owner, alerts }) => ({ owner, alerts }),
+}));
 
-// Selectors
 export const useUnreadCount = () =>
-    useAlertsStore((state) => state.alerts.filter((a) => !a.isRead).length);
+    useAlertsStore(state => state.alerts.filter(a => !a.isRead).length);
 
 export const useFilteredAlerts = () =>
-    useAlertsStore((state) => {
-        if (state.filter === 'all') return state.alerts;
-        return state.alerts.filter((a) => a.type === state.filter);
-    });
+    useAlertsStore(useShallow(state => state.filter === 'all'
+        ? state.alerts
+        : state.alerts.filter(a => a.type === state.filter)));

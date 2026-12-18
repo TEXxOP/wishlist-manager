@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { UserSettings } from '../types';
 
 interface SettingsState {
@@ -25,7 +27,7 @@ const defaultSettings: UserSettings = {
     currency: '₹',
 };
 
-export const useSettingsStore = create<SettingsState>((set) => ({
+export const useSettingsStore = create<SettingsState>()(persist((set) => ({
     settings: defaultSettings,
 
     updateNotificationSetting: (key, value) => {
@@ -57,4 +59,9 @@ export const useSettingsStore = create<SettingsState>((set) => ({
             },
         }));
     },
+}), {
+    name: 'settings-storage',
+    skipHydration: true,
+    storage: createJSONStorage(() => AsyncStorage),
+    partialize: ({ settings }) => ({ settings }),
 }));

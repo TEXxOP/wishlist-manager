@@ -9,10 +9,13 @@ import {
     Image,
     Switch,
     Animated,
+    Linking,
+    ActivityIndicator,
+    Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { RouteProp, useRoute, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Slider from '@react-native-community/slider';
 import * as Haptics from 'expo-haptics';
@@ -22,7 +25,8 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { StoreBadge } from '../components/ui/Badge';
 import { useProductsStore } from '../store/productsStore';
-import { productsApi, isNetworkError } from '../services/api';
+import { extractProductLink, shareStore, shareStoreNames, sameItem } from '../utils/productLink';
+import { productsApi } from '../services/api';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
 import { fonts, fontSizes } from '../theme/typography';
@@ -37,12 +41,19 @@ interface ProductPreview {
     currentPrice: number;
     store: Store;
     url: string;
-    isOfflinePreview?: boolean;
 }
 
 export const AddProductScreen: React.FC = () => {
     const navigation = useNavigation<NavigationProp>();
-    const { addProduct } = useProductsStore();
+    const addProduct = useProductsStore(state => state.addProduct);
+    const { params } = useRoute<RouteProp<RootStackParamList, 'AddProduct'>>();
+    const sharedUrl = params?.sharedUrl;
+    const shared = !!(sharedUrl || params?.shareError);
+    const store = shareStore(sharedUrl || '');
+    const storeName = store && shareStoreNames[store];
+    const sharedTitle = params?.sharedTitle || (storeName ? storeName + ' item' : 'Shared product');
+    const requestId = useRef(0);
+    const [saving, setSaving] = useState(false);
 
     const [url, setUrl] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -63,112 +74,75 @@ export const AddProductScreen: React.FC = () => {
         }
     }, [preview]);
 
-    const detectStore = (inputUrl: string): Store | null => {
-        const lowerUrl = inputUrl.toLowerCase();
-        if (lowerUrl.includes('amazon') || lowerUrl.includes('amzn') || lowerUrl.includes('a.co')) return 'amazon';
-        if (lowerUrl.includes('flipkart') || lowerUrl.includes('fkrt.it')) return 'flipkart';
-        if (lowerUrl.includes('myntra')) return 'myntra';
-        if (lowerUrl.includes('nykaa')) return 'nykaa';
-        if (lowerUrl.includes('savana')) return 'savana';
-        return null;
-    };
-
-    const buildOfflinePreview = (inputUrl: string, store: Store): ProductPreview => {
-        let parsedTitle = `${store.charAt(0).toUpperCase() + store.slice(1)} Product`;
-        try {
-            const segments = inputUrl.split('?')[0].split('#')[0].split('/').filter(Boolean);
-            const slug = segments.find(
-                (seg) =>
-                    seg.length > 5 &&
-                    !['dp', 'gp', 'product', 'p', 'buy', 'www.amazon.in', 'www.flipkart.com', 'www.myntra.com', 'amazon.in', 'flipkart.com', 'myntra.com'].includes(seg.toLowerCase()) &&
-                    !/^[A-Z0-9]{10}$/.test(seg)
-            );
-            if (slug) {
-                parsedTitle = decodeURIComponent(slug)
-                    .replace(/[-_]+/g, ' ')
-                    .replace(/\b\w/g, (c) => c.toUpperCase())
-                    .slice(0, 72);
-            }
-        } catch {
-            // Keep store default title
-        }
-
-        return {
-            name: parsedTitle,
-            imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop',
-            currentPrice: 2499,
-            store,
-            url: inputUrl,
-            isOfflinePreview: true,
-        };
-    };
-
-    const handleFetchProduct = async () => {
-        if (!url.trim()) {
-            setError('Please enter a product URL');
+    const handleFetchProduct = async (input: string) => {
+        const link = extractProductLink(input);
+        if (!link) {
+            setError('Use a product link from Amazon, Flipkart, Myntra, Nykaa or Savana.');
             return;
         }
-
-        const store = detectStore(url);
-        if (!store) {
-            setError('Unsupported store. We support Amazon, Flipkart, Myntra, Nykaa, and Savana.');
-            return;
-        }
-
+        const id = ++requestId.current;
+        setUrl(link);
         setError('');
+        setPreview(null);
         setIsLoading(true);
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
         try {
-            const previewData = await productsApi.preview(url);
-            setPreview(previewData);
-            setTargetPrice(Math.round(previewData.currentPrice * 0.9));
+            const item = await productsApi.preview(link);
+            if (id !== requestId.current) return;
+            const finalUrl = item.canonicalUrl || item.url;
+            setUrl(finalUrl);
+            setPreview({ ...item, url: finalUrl });
+            setTargetPrice(Math.max(1, Math.floor(item.currentPrice * 0.9)));
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch (err: any) {
-            if (isNetworkError(err)) {
-                const offlinePreview = buildOfflinePreview(url.trim(), store);
-                setPreview(offlinePreview);
-                setTargetPrice(Math.round(offlinePreview.currentPrice * 0.9));
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            } else {
-                setError(err.message || 'Failed to fetch product. Please check the URL.');
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            }
+            if (id === requestId.current) setError(err.message || 'Could not load this item. Try again.');
         } finally {
-            setIsLoading(false);
+            if (id === requestId.current) setIsLoading(false);
         }
     };
 
+    useEffect(() => {
+        setAlertOnAnyDrop(true);
+        setPreview(null);
+        setIsLoading(false);
+        setUrl(params?.sharedUrl || '');
+        setError(params?.shareError || '');
+        if (sharedUrl && !useProductsStore.getState().products.some(p => sameItem(p.url, sharedUrl))) {
+            void handleFetchProduct(sharedUrl);
+        }
+        return () => { requestId.current++; };
+    }, [params]);
+
     const handleAddToWishlist = async () => {
-        if (!url.trim()) return;
-
-        setIsLoading(true);
+        if (saving || !preview || preview.url !== url) return;
+        const id = requestId.current;
+        setSaving(true);
         setError('');
-
         try {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            const finalTargetPrice = alertOnAnyDrop ? undefined : targetPrice;
-            await addProduct(
-                url,
-                finalTargetPrice,
-                preview
-                    ? {
-                        name: preview.name,
-                        imageUrl: preview.imageUrl,
-                        currentPrice: preview.currentPrice,
-                        store: preview.store,
-                    }
-                    : undefined
-            );
-
+            await addProduct(preview.url, alertOnAnyDrop ? undefined : targetPrice);
+            if (id !== requestId.current) return;
+            if (sharedUrl) useProductsStore.getState().removeDraft(sharedUrl);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             navigation.goBack();
         } catch (err: any) {
-            setError(err.message || 'Failed to add product. Please try again.');
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            if (id === requestId.current) setError(err.message || 'Could not save. Try again.');
         } finally {
-            setIsLoading(false);
+            setSaving(false);
         }
+    };
+
+    const draftUrl = error && extractProductLink(url);
+    const existing = useProductsStore(state => state.products.find(p => sameItem(p.url, url)));
+    const saved = useProductsStore(state => state.drafts.some(d =>
+        d.owner === state.owner && sameItem(d.url, sharedUrl || url)));
+    const saveForLater = () => {
+        const link = sharedUrl || draftUrl;
+        if (!link || saving) return;
+        useProductsStore.getState().saveDraft(link, store ? preview?.name || sharedTitle : undefined);
+        navigation.goBack();
+    };
+    const openStore = (key: keyof typeof shareStoreNames) => {
+        const link = sharedUrl || 'https://www.' + key + '.com/';
+        Linking.openURL(link).catch(() => Alert.alert('Unable to open ' + shareStoreNames[key]));
     };
 
     const discountPercentage = preview && preview.currentPrice > 0
@@ -191,8 +165,8 @@ export const AddProductScreen: React.FC = () => {
                         <Ionicons name="close" size={20} color={colors.textPrimary} />
                     </TouchableOpacity>
                     <View style={styles.headerCenter}>
-                        <Text style={styles.eyebrow}>TRACK NEW ITEM</Text>
-                        <Text style={styles.title}>Add Product</Text>
+                        <Text style={styles.eyebrow}>{shared ? 'SHARED WITH YOU' : 'TRACK NEW ITEM'}</Text>
+                        <Text style={styles.title}>{storeName ? 'From ' + storeName : 'Add Product'}</Text>
                     </View>
                     <View style={{ width: 40 }} />
                 </View>
@@ -203,44 +177,84 @@ export const AddProductScreen: React.FC = () => {
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Supported Store Chips */}
-                    <View style={styles.storesRow}>
-                        <StoreBadge store="amazon" size="sm" />
-                        <StoreBadge store="flipkart" size="sm" />
-                        <StoreBadge store="myntra" size="sm" />
-                        <StoreBadge store="nykaa" size="sm" />
-                        <StoreBadge store="savana" size="sm" />
-                    </View>
+                    {!shared && (
+                        <View style={styles.section}>
+                            <Text style={styles.settingHint}>
+                                Open an item, tap Share and choose Shelly’s Wishlist Manager.
+                            </Text>
+                            {(['myntra', 'flipkart'] as const).map(key => (
+                                <TouchableOpacity key={key} onPress={() => openStore(key)} accessibilityRole="button">
+                                    <Card style={styles.previewCard} variant="editorial">
+                                        <View style={styles.previewContent}>
+                                            <StoreBadge store={key} size="sm" />
+                                            <Text style={styles.previewName}>Share directly from {shareStoreNames[key]}</Text>
+                                        </View>
+                                        <Ionicons name="open-outline" size={22} color={colors.primary} />
+                                    </Card>
+                                </TouchableOpacity>
+                            ))}
+                            <Text style={styles.sectionTitle}>OR PASTE A PRODUCT LINK</Text>
+                            <Input
+                                placeholder="Product link"
+                                autoCapitalize="none"
+                                autoCorrect={false}
+                                keyboardType="url"
+                                editable={!saving}
+                                value={url}
+                                onChangeText={(text) => {
+                                    requestId.current++;
+                                    setIsLoading(false);
+                                    setPreview(null);
+                                    setUrl(text);
+                                    setError('');
+                                }}
+                                showPasteButton={!saving}
+                                error={preview ? undefined : error}
+                                containerStyle={{ marginBottom: 0 }}
+                            />
+                            <Button
+                                title="Fetch Product"
+                                onPress={() => handleFetchProduct(url)}
+                                loading={isLoading}
+                                disabled={!url.trim() || isLoading || saving}
+                                fullWidth
+                            />
+                        </View>
+                    )}
 
-                    {/* URL Input */}
-                    <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>01 · PRODUCT URL</Text>
-                        <Input
-                            placeholder="Paste link from Amazon, Flipkart, Myntra, Nykaa, or Savana"
-                            value={url}
-                            onChangeText={(text) => {
-                                setUrl(text);
-                                setError('');
-                            }}
-                            showPasteButton
-                            error={error}
-                            containerStyle={{ marginBottom: 0 }}
-                        />
-
-                        <Button
-                            title={isLoading ? 'Inspecting URL...' : 'Fetch Product'}
-                            onPress={handleFetchProduct}
-                            loading={isLoading}
-                            disabled={!url.trim() || isLoading}
-                            style={styles.fetchButton}
-                            fullWidth
-                        />
-                    </View>
+                    {shared && !preview && (
+                        <Card variant="editorial" style={styles.sharedCard}>
+                            {store && <StoreBadge store={store} size="sm" />}
+                            <Text style={styles.sharedName}>
+                                {existing?.name || (params?.shareError ? 'Share a product' : sharedTitle)}
+                            </Text>
+                            {existing ? (
+                                <Text style={styles.settingHint}>Already in your wishlist.</Text>
+                            ) : isLoading ? (
+                                <View style={styles.checking}>
+                                    <ActivityIndicator color={colors.primary} />
+                                    <Text style={styles.settingHint}>Checking the current price…</Text>
+                                </View>
+                            ) : (
+                                <>
+                                    <Text style={styles.settingHint}>
+                                        {params?.shareError || (store
+                                            ? 'Price unavailable. You can keep this item on this device and check again later. Alerts are off.'
+                                            : error)}
+                                    </Text>
+                                    {sharedUrl && <Button variant="outline" title="Check price again"
+                                        onPress={() => handleFetchProduct(sharedUrl)} />}
+                                </>
+                            )}
+                            {store && <Button title={'View on ' + storeName} variant="ghost"
+                                onPress={() => openStore(store)} icon={<Ionicons name="open-outline" size={17} color={colors.primary} />} />}
+                        </Card>
+                    )}
 
                     {/* Product Preview */}
                     {preview && (
                         <Animated.View style={[styles.section, { opacity: fadeAnim }]}>
-                            <Text style={styles.sectionTitle}>02 · ITEM PREVIEW</Text>
+                            <Text style={styles.sectionTitle}>ITEM PREVIEW</Text>
                             <Card style={styles.previewCard} variant="editorial">
                                 <Image
                                     source={{ uri: preview.imageUrl }}
@@ -254,27 +268,35 @@ export const AddProductScreen: React.FC = () => {
                                     <Text style={styles.previewPrice}>
                                         {formatPrice(preview.currentPrice)}
                                     </Text>
-                                    {preview.isOfflinePreview && (
-                                        <Text style={styles.offlinePreviewHint}>
-                                            Offline mode — saved locally (connect backend in Settings for live scraping)
-                                        </Text>
-                                    )}
                                 </View>
                             </Card>
                         </Animated.View>
                     )}
 
+                    {preview && error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+                    {!existing && !saving && (draftUrl || (store && isLoading)) && (
+                        <Button title={saved ? 'Saved on this device · Done' : 'Save without alerts'}
+                            variant={shared ? 'primary' : 'outline'}
+                            onPress={() => saved ? navigation.goBack() : saveForLater()} />
+                    )}
+
+                    {existing && (
+                        <Button title="View item in wishlist" onPress={() =>
+                            navigation.replace('ProductDetail', { productId: existing.id })} />
+                    )}
+
                     {/* Alert Settings */}
-                    {preview && (
+                    {preview && !existing && (
                         <Animated.View style={[styles.section, { opacity: fadeAnim }]}>
-                            <Text style={styles.sectionTitle}>03 · ALERT RULE</Text>
+                            <Text style={styles.sectionTitle}>ALERT RULE</Text>
 
                             <Card style={styles.settingsCard} variant="editorial">
                                 <View style={styles.settingRow}>
                                     <View style={styles.settingInfo}>
                                         <Text style={styles.settingLabel}>Alert on any price drop</Text>
                                         <Text style={styles.settingHint}>
-                                            Notify whenever the price decreases
+                                            Turn off to set a target price instead
                                         </Text>
                                     </View>
                                     <Switch
@@ -304,8 +326,8 @@ export const AddProductScreen: React.FC = () => {
 
                                         <Slider
                                             style={styles.slider}
-                                            minimumValue={preview.currentPrice * 0.5}
-                                            maximumValue={preview.currentPrice}
+                                            minimumValue={Math.max(1, Math.floor(preview.currentPrice * 0.5))}
+                                            maximumValue={Math.max(1, Math.ceil(preview.currentPrice) - 1)}
                                             value={targetPrice}
                                             onValueChange={(value) => setTargetPrice(Math.round(value))}
                                             minimumTrackTintColor={colors.primary}
@@ -315,7 +337,7 @@ export const AddProductScreen: React.FC = () => {
 
                                         <View style={styles.sliderLabels}>
                                             <Text style={styles.sliderLabel}>50% OFF</Text>
-                                            <Text style={styles.sliderLabel}>CURRENT</Text>
+                                            <Text style={styles.sliderLabel}>JUST BELOW CURRENT</Text>
                                         </View>
                                     </View>
                                 )}
@@ -324,10 +346,12 @@ export const AddProductScreen: React.FC = () => {
                     )}
 
                     {/* Add button */}
-                    {preview && (
+                    {preview && !existing && (
                         <Animated.View style={[styles.addButtonContainer, { opacity: fadeAnim }]}>
                             <Button
-                                title="Start Tracking"
+                                title={saving ? 'Saving…' : 'Start Tracking'}
+                                loading={saving}
+                                disabled={saving || isLoading}
                                 onPress={handleAddToWishlist}
                                 fullWidth
                                 icon={<Ionicons name="checkmark-circle" size={20} color={colors.textInverse} />}
@@ -389,9 +413,18 @@ const styles = StyleSheet.create({
         paddingTop: spacing[2],
         gap: spacing[5],
     },
-    storesRow: {
+    sharedCard: {
+        padding: spacing[5],
+        gap: spacing[3],
+    },
+    sharedName: {
+        fontFamily: fonts.displayBold,
+        fontSize: fontSizes.xl,
+        color: colors.textPrimary,
+    },
+    checking: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
+        alignItems: 'center',
         gap: spacing[2],
     },
     section: {
@@ -403,8 +436,10 @@ const styles = StyleSheet.create({
         color: colors.textMuted,
         letterSpacing: 1.2,
     },
-    fetchButton: {
-        marginTop: spacing[2],
+    errorText: {
+        color: colors.error,
+        fontFamily: fonts.medium,
+        fontSize: fontSizes.sm,
     },
     previewCard: {
         flexDirection: 'row',
@@ -432,11 +467,6 @@ const styles = StyleSheet.create({
         fontFamily: fonts.price,
         fontSize: fontSizes.xl,
         color: colors.textPrimary,
-    },
-    offlinePreviewHint: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.xs,
-        color: colors.secondary,
     },
     settingsCard: {
         padding: spacing[4],

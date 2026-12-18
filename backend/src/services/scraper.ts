@@ -1,4 +1,6 @@
-import { canonicalProductUrl, detectStore, retailerRequest } from './retailers';
+import { FlipkartLookupError, lookupFlipkart } from './flipkart';
+import { myntraStyleUrl, parseMyntra } from './myntra';
+import { canonicalProductUrl, detectStore, retailerRequest, RetailerError } from './retailers';
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 
@@ -157,101 +159,6 @@ function parseFlipkart($: cheerio.CheerioAPI): ScrapedProduct {
         currentPrice,
         originalPrice,
         store: 'flipkart',
-    };
-}
-
-function parseMyntra($: cheerio.CheerioAPI): ScrapedProduct {
-    // Try to extract from meta tags (more reliable for JS-heavy sites)
-    let name = $('meta[property="og:title"]').attr('content') ||
-        $('title').text().split('|')[0].trim() ||
-        '';
-
-    // Extract from JSON-LD or embedded script data
-    let currentPrice = 0;
-    let originalPrice: number | undefined;
-    let imageUrl = $('meta[property="og:image"]').attr('content') || '';
-
-    // Look for pdpData or similar JSON in script tags
-    const scripts = $('script').toArray();
-    for (const script of scripts) {
-        const content = $(script).html() || '';
-
-        // Try to find pdpData (Myntra's product data object)
-        if (content.includes('pdpData') || content.includes('__myx') || content.includes('"price"')) {
-            // Try multiple patterns for price extraction
-
-            // Pattern 1: pdpData style - "discountedPrice":1234
-            const discountedPriceMatch = content.match(/["']discountedPrice["']\s*:\s*(\d+)/);
-            if (discountedPriceMatch) {
-                currentPrice = parseFloat(discountedPriceMatch[1]);
-            }
-
-            // Pattern 2: "price": 1234 or "price":1234
-            if (currentPrice === 0) {
-                const priceMatch = content.match(/["']price["']\s*:\s*(\d+)/);
-                if (priceMatch) {
-                    currentPrice = parseFloat(priceMatch[1]);
-                }
-            }
-
-            // Pattern 3: salePrice
-            if (currentPrice === 0) {
-                const salePriceMatch = content.match(/["']salePrice["']\s*:\s*(\d+)/);
-                if (salePriceMatch) {
-                    currentPrice = parseFloat(salePriceMatch[1]);
-                }
-            }
-
-            // Extract MRP
-            const mrpMatch = content.match(/["']mrp["']\s*:\s*(\d+)/);
-            if (mrpMatch) {
-                const mrp = parseFloat(mrpMatch[1]);
-                if (mrp > currentPrice) {
-                    originalPrice = mrp;
-                }
-            }
-
-            // Extract product name from JSON if not found in meta
-            if (!name || name === 'Unknown Product') {
-                const nameMatch = content.match(/["']productName["']\s*:\s*["']([^"']+)["']/);
-                if (nameMatch) {
-                    name = nameMatch[1];
-                }
-            }
-
-            // Extract image from JSON
-            if (!imageUrl) {
-                const imageMatch = content.match(/["']searchImage["']\s*:\s*["']([^"']+)["']/);
-                if (imageMatch) {
-                    imageUrl = imageMatch[1];
-                }
-            }
-
-            if (currentPrice > 0) break;
-        }
-    }
-
-    // Fallback: try to extract price from visible text (if JS rendered some content)
-    if (currentPrice === 0) {
-        const priceText = $('.pdp-price strong').text() ||
-            $('.pdp-discount-container .pdp-price').text() ||
-            $('[class*="price"]').first().text();
-        const priceMatch = priceText.match(/₹?\s*([\d,]+)/);
-        if (priceMatch) {
-            currentPrice = parseFloat(priceMatch[1].replace(/,/g, ''));
-        }
-    }
-
-    if (!currentPrice) return extractGenericProductData($, 'myntra', false);
-    // Clean up name
-    name = name || 'Unknown Product';
-
-    return {
-        name,
-        imageUrl: imageUrl || 'https://via.placeholder.com/400',
-        currentPrice,
-        originalPrice,
-        store: 'myntra',
     };
 }
 
@@ -416,13 +323,9 @@ function parseSavana($: cheerio.CheerioAPI, url: string): ScrapedProduct {
     return extractGenericProductData($, 'savana', false);
 }
 
-export class RetailerError extends Error {}
+export { RetailerError };
 
-export async function scrapeProduct(input: string): Promise<ScrapedProduct & { canonicalUrl: string }> {
-    const url = canonicalProductUrl(input);
-    const store = url && detectStore(url);
-    if (!url || !store) throw new RetailerError('Unsupported product link.');
-
+async function fetchPage(url: string) {
     let response;
     try {
         response = await axios.get<string>(url, {
@@ -445,14 +348,44 @@ export async function scrapeProduct(input: string): Promise<ScrapedProduct & { c
     }
 
     const canonicalUrl = canonicalProductUrl(response.request?.res?.responseUrl ?? url);
-    if (!canonicalUrl || detectStore(canonicalUrl) !== store || typeof response.data !== 'string') {
+    if (!canonicalUrl || detectStore(canonicalUrl) !== detectStore(url) || typeof response.data !== 'string') {
         throw new RetailerError('This link did not lead to a product page.');
     }
-    const $ = cheerio.load(response.data);
+    return { $: cheerio.load(response.data), canonicalUrl };
+}
+
+export async function scrapeProduct(input: string): Promise<ScrapedProduct & { canonicalUrl: string }> {
+    const url = canonicalProductUrl(input);
+    const store = url && detectStore(url);
+    if (!url || !store) throw new RetailerError('Unsupported product link.');
+
+    if (store === 'flipkart') {
+        try {
+            const product = await lookupFlipkart(url);
+            if (product) return product;
+        } catch (error) {
+            if (error instanceof FlipkartLookupError) throw new RetailerError(error.message);
+            throw new RetailerError('Could not check the Flipkart price.');
+        }
+    }
+
+    const { $, canonicalUrl } = await fetchPage(url);
+    if (store === 'myntra') {
+        const product = parseMyntra($, url, canonicalUrl);
+        if (product) return product;
+        // Some share pages only contain an app handoff. The public numeric
+        // product URL uses the same style ID and may have the product record.
+        const numeric = myntraStyleUrl(canonicalUrl);
+        if (numeric) {
+            const page = await fetchPage(numeric);
+            const retry = parseMyntra(page.$, url, canonicalUrl, page.canonicalUrl);
+            if (retry) return retry;
+        }
+        throw new RetailerError('Myntra could not confirm this product. Please try again later.');
+    }
     const product = {
         amazon: () => parseAmazon($),
         flipkart: () => parseFlipkart($),
-        myntra: () => parseMyntra($),
         nykaa: () => extractGenericProductData($, 'nykaa'),
         savana: () => parseSavana($, canonicalUrl),
     }[store]();

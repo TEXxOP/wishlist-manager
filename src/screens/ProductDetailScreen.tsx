@@ -11,6 +11,7 @@ import {
     Linking,
     Animated,
     Share,
+    Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,7 +20,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
-import { useProduct } from '../store/productsStore';
+import { syncAlerts } from '../services/notifications';
+import { useProduct, useProductsStore } from '../store/productsStore';
 import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -44,6 +46,21 @@ export const ProductDetailScreen: React.FC = () => {
     const route = useRoute<ProductDetailRouteProp>();
     const product = useProduct(route.params.productId);
 
+    const [checking, setChecking] = React.useState(false);
+    const isLoading = useProductsStore(state => state.isLoading);
+    const checkPrice = async () => {
+        if (checking || !product) return;
+        setChecking(true);
+        try {
+            await useProductsStore.getState().refreshProduct(product.id);
+            await syncAlerts();
+        } catch (error: any) {
+            Alert.alert('Could not check the price', error.message);
+        } finally {
+            setChecking(false);
+        }
+    };
+
     const fadeAnim = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
@@ -59,7 +76,7 @@ export const ProductDetailScreen: React.FC = () => {
             <View style={styles.container}>
                 <AmbientBackdrop />
                 <SafeAreaView style={styles.notFoundWrap}>
-                    <Text style={styles.errorText}>Product not found</Text>
+                    <Text style={styles.errorText}>{isLoading ? 'Loading item…' : 'Item unavailable'}</Text>
                     <Button title="Go Back" variant="outline" onPress={() => navigation.goBack()} />
                 </SafeAreaView>
             </View>
@@ -74,7 +91,7 @@ export const ProductDetailScreen: React.FC = () => {
 
     const handleBuyNow = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        Linking.openURL(product.url);
+        Linking.openURL(product.url).catch(() => Alert.alert('Could not open this link'));
     };
 
     const handleShare = async () => {
@@ -151,10 +168,10 @@ export const ProductDetailScreen: React.FC = () => {
                                 )}
                             </View>
 
-                            {product.currentPrice <= product.lowestPrice * 1.02 && (
+                            {product.priceHistory.length > 1 && product.currentPrice <= product.lowestPrice && (
                                 <View style={styles.lowestPriceBadge}>
                                     <Ionicons name="trending-down" size={14} color={colors.success} />
-                                    <Text style={styles.lowestPriceText}>LOWEST PRICE IN 90 DAYS</Text>
+                                    <Text style={styles.lowestPriceText}>LOWEST TRACKED PRICE</Text>
                                 </View>
                             )}
                         </View>
@@ -166,6 +183,8 @@ export const ProductDetailScreen: React.FC = () => {
                                     Checked {formatRelativeTime(product.lastChecked)}
                                 </Text>
                             </View>
+                            <Button title={checking ? 'Checking…' : 'Check price'} onPress={checkPrice}
+                                size="sm" variant="outline" disabled={checking} />
                         </View>
                     </View>
 
@@ -359,6 +378,8 @@ const styles = StyleSheet.create({
     },
     metaRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
         gap: spacing[4],
     },
     metaItem: {

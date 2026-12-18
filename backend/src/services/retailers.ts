@@ -1,5 +1,7 @@
 import type { IProduct } from '../models';
 
+export class RetailerError extends Error {}
+
 const domains: Record<IProduct['store'], string[]> = {
     amazon: ['amazon.in', 'amazon.com', 'amzn.in', 'amzn.to', 'a.co'],
     flipkart: ['flipkart.com', 'flipkart.in', 'fkrt.it', 'fkrt.cc'],
@@ -31,6 +33,9 @@ export function canonicalProductUrl(input: string): string | undefined {
     if (store === 'amazon') {
         const asin = url.pathname.match(/\/(?:dp|gp\/(?:product|aw\/d)|exec\/obidos\/ASIN)\/([a-z0-9]{10})(?:\/|$)/i);
         if (asin) url.pathname = '/dp/' + asin[1].toUpperCase();
+    }
+    if (store === 'myntra' && /\/\d+\/buy\/?$/i.test(url.pathname)) {
+        url.pathname = url.pathname.replace(/^\/mailers\//i, '/').replace(/\/$/, '');
     }
     if (store === 'savana') {
         // The /dc and /db sharing pages only contain a JS handoff to /details.

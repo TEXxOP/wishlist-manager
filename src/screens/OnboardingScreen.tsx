@@ -14,7 +14,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
@@ -40,7 +39,7 @@ const slides: OnboardingSlide[] = [
         accentColor: colors.primary,
         title: 'Track Every Drop',
         subtitle: 'PRECISION WATCHLIST',
-        description: 'Add products from Amazon, Flipkart & Myntra. We monitor price swings round the clock.',
+        description: 'Tap Share on Amazon, Flipkart, Myntra, Nykaa or Savana and choose Shelly’s Wishlist Manager.',
     },
     {
         id: '2',
@@ -48,8 +47,8 @@ const slides: OnboardingSlide[] = [
         icon: 'notifications',
         accentColor: colors.secondary,
         title: 'Target Price Radar',
-        subtitle: 'INSTANT TRIGGERS',
-        description: 'Set your exact buy threshold and get alerted the moment a product hits your target.',
+        subtitle: 'PRICE ALERTS',
+        description: 'Choose a target price or get an alert whenever a price check finds a drop.',
     },
     {
         id: '3',
@@ -95,8 +94,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
         handleComplete();
     };
 
-    const handleComplete = async () => {
-        await AsyncStorage.setItem('onboarding_complete', 'true');
+    const handleComplete = () => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         onComplete();
     };

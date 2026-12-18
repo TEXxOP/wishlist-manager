@@ -1,6 +1,15 @@
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { useShareIntent } from 'expo-share-intent';
+import * as Notifications from 'expo-notifications';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { configureNotifications, syncAlerts } from '../services/notifications';
+import { currentOwner } from '../store/session';
+import { useProductsStore } from '../store/productsStore';
+import { useSettingsStore } from '../store/settingsStore';
+import { useAlertsStore } from '../store/alertsStore';
+import { readProductShare } from '../utils/productLink';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, Platform, AppState, TouchableOpacity } from 'react-native';
+import { NavigationContainer, DefaultTheme, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { BlurView } from 'expo-blur';
@@ -45,10 +54,11 @@ const DarkTheme = {
 
 // Floating editorial pill tab bar
 const CustomTabBar = ({ state, navigation }: any) => {
+    const insets = useSafeAreaInsets();
     const unreadCount = useUnreadCount();
 
     return (
-        <View style={styles.tabBarContainer} pointerEvents="box-none">
+        <View style={[styles.tabBarContainer, { paddingBottom: Math.max(insets.bottom, 12) }]} pointerEvents="box-none">
             <BlurView intensity={75} tint="dark" style={styles.tabBarBlur}>
                 <View style={styles.tabBar}>
                     {state.routes.map((route: any, index: number) => {
@@ -142,9 +152,75 @@ export const Navigation = () => {
     const completeOnboarding = useAuthStore((state) => state.completeOnboarding);
     const checkAuth = useAuthStore((state) => state.checkAuth);
 
+    const nav = useNavigationContainerRef<RootStackParamList>();
+    const [ready, setReady] = useState(false);
+    const { hasShareIntent, shareIntent, resetShareIntent, error } = useShareIntent({
+        resetOnBackground: false, disabled: Platform.OS === 'web',
+    });
+    const response = Notifications.useLastNotificationResponse();
+    const preferences = useSettingsStore(state => state.settings.notifications);
+    const active = ready && isAuthenticated && hasCompletedOnboarding;
+
+    useEffect(() => { void checkAuth(); }, [checkAuth]);
+
     useEffect(() => {
-        checkAuth();
-    }, []);
+        if (!active || (!hasShareIntent && !error)) return;
+        nav.navigate('AddProduct', readProductShare(shareIntent));
+        resetShareIntent();
+    }, [active, shareIntent, error]);
+
+    useEffect(() => {
+        if (active) void configureNotifications(true).then(syncAlerts);
+    }, [active, preferences]);
+
+    useEffect(() => {
+        if (!active) return;
+        const reload = () => {
+            void useProductsStore.getState().fetchProducts();
+            void syncAlerts();
+        };
+        reload();
+        const app = AppState.addEventListener('change', state => {
+            if (state === 'active') {
+                void checkAuth();
+                void configureNotifications();
+                reload();
+            }
+        });
+        const token = Notifications.addPushTokenListener(value => {
+            void configureNotifications(false, value);
+        });
+        const received = Notifications.addNotificationReceivedListener(reload);
+        const interval = setInterval(() => {
+            if (AppState.currentState === 'active') void syncAlerts();
+        }, 60000);
+        return () => {
+            clearInterval(interval);
+            app.remove();
+            token.remove();
+            received.remove();
+        };
+    }, [active]);
+
+    useEffect(() => {
+        if (!active || !response) return;
+        Notifications.clearLastNotificationResponse();
+        if (hasShareIntent) return;
+        const { productId, alertId } = response.notification.request.content.data;
+        const owner = currentOwner();
+        const open = async () => {
+            const products = useProductsStore.getState();
+            if (productId && !products.products.some(p => p.id === productId)) await products.fetchProducts();
+            if (currentOwner() !== owner || !nav.isReady()) return;
+            if (typeof alertId === 'string') void useAlertsStore.getState().markAsRead(alertId);
+            if (typeof productId === 'string' && useProductsStore.getState().products.some(p => p.id === productId)) {
+                nav.navigate('ProductDetail', { productId });
+            } else {
+                nav.navigate('Main', { screen: 'Alerts' });
+            }
+        };
+        void open();
+    }, [active, response]);
 
     const getInitialScreens = () => {
         if (!hasCompletedOnboarding) {
@@ -195,7 +271,7 @@ export const Navigation = () => {
     };
 
     return (
-        <NavigationContainer theme={DarkTheme}>
+        <NavigationContainer ref={nav} onReady={() => setReady(true)} theme={DarkTheme}>
             <Stack.Navigator
                 screenOptions={{
                     headerShown: false,
@@ -215,7 +291,6 @@ const styles = StyleSheet.create({
         bottom: 0,
         left: 0,
         right: 0,
-        paddingBottom: Platform.OS === 'ios' ? 22 : 12,
         paddingHorizontal: 16,
     },
     tabBarBlur: {

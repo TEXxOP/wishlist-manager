@@ -70,9 +70,9 @@ export type RootStackParamList = {
     Onboarding: undefined;
     Login: undefined;
     Signup: undefined;
-    Main: undefined;
+    Main: { screen: keyof MainTabParamList } | undefined;
     ProductDetail: { productId: string };
-    AddProduct: undefined;
+    AddProduct: { sharedUrl?: string; sharedTitle?: string; shareError?: string } | undefined;
     PrivacyPolicy: undefined;
 };
 

@@ -1,0 +1,29 @@
+diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
+--- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
++++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
+@@ -121,11 +121,22 @@ class ExpoShareIntentModule : Module() {
+             }
+             if (intent.type == null) return
+-            if (intent.type!!.startsWith("text/plain")) {
++            if (intent.type!!.startsWith("text/") || intent.type!!.startsWith("image/")) {
+                 // text / urls
+                 if (intent.action == Intent.ACTION_SEND) {
++                    val clip = intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)
++                    val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
++                    val title = intent.getCharSequenceExtra(Intent.EXTRA_TITLE)?.toString()
++                    val text = listOfNotNull(
++                        intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
++                        clip?.text?.toString(),
++                        clip?.uri?.takeIf { it.scheme == "https" || it.scheme == "http" }?.toString(),
++                        subject,
++                        title
++                    ).distinct().joinToString("\n")
++                    if (text.isBlank()) return notifyError("Missing shopping link")
+                     notifyShareIntent(mapOf(
+-                        "text" to intent.getStringExtra(Intent.EXTRA_TEXT),
++                        "text" to text,
+                         "type" to "text",
+                         "meta" to mapOf(
+-                            "title" to intent.getCharSequenceExtra(Intent.EXTRA_TITLE),
++                            "title" to (title ?: subject),
+                         )

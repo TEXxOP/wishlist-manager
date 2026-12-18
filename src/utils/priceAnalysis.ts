@@ -6,6 +6,14 @@ import { Product, PriceAnalysis, Recommendation, PricePoint } from '../types';
 export const analyzePriceHistory = (product: Product): PriceAnalysis => {
     const { priceHistory, currentPrice, lowestPrice, highestPrice } = product;
 
+    if (priceHistory.length < 2 || highestPrice === lowestPrice) {
+        return {
+            recommendation: 'neutral', confidence: 0,
+            reasons: ['Waiting for price changes before making a recommendation.'],
+            historicalLow: lowestPrice, averagePrice: currentPrice, pricePercentile: 0,
+        };
+    }
+
     // Calculate stats
     const prices = priceHistory.map(p => p.price);
     const averagePrice = prices.reduce((a, b) => a + b, 0) / prices.length;

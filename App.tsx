@@ -20,6 +20,7 @@ import {
   JetBrainsMono_500Medium,
   JetBrainsMono_700Bold,
 } from '@expo-google-fonts/jetbrains-mono';
+import { sessionReady } from './src/store/session';
 import { Navigation } from './src/navigation';
 import { HiShellyIntro } from './src/components/HiShellyIntro';
 import { colors } from './src/theme/colors';
@@ -27,6 +28,8 @@ import { colors } from './src/theme/colors';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function App() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => { void sessionReady.then(() => setReady(true)); }, []);
   const [showIntro, setShowIntro] = useState(true);
   const [fontsLoaded, fontError] = useFonts({
     Fraunces_600SemiBold,
@@ -41,12 +44,12 @@ export default function App() {
   });
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
+    if (ready && (fontsLoaded || fontError)) {
       SplashScreen.hideAsync().catch(() => {});
     }
-  }, [fontsLoaded, fontError]);
+  }, [ready, fontsLoaded, fontError]);
 
-  if (!fontsLoaded && !fontError) {
+  if (!ready || (!fontsLoaded && !fontError)) {
     return null;
   }
 

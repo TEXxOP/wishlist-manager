@@ -2,7 +2,7 @@
   "expo": {
     "name": "Shelly's Wishlist Manager",
     "slug": "wishlist",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -16,6 +16,7 @@
       "bundleIdentifier": "com.pricetracker.app"
     },
     "android": {
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#070D18"
@@ -29,10 +30,25 @@
     "plugins": [
       "expo-font",
       [
-        "expo-build-properties",
+        "expo-notifications",
         {
-          "android": {
-            "usesCleartextTraffic": true
+          "defaultChannel": "price-alerts",
+          "color": "#507BFF"
+        }
+      ],
+      "expo-background-task",
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": [
+            "text/*",
+            "image/*"
+          ],
+          "iosShareExtensionName": "Shelly's Wishlist",
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsText": true,
+            "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
+            "NSExtensionActivationSupportsWebPageWithMaxCount": 1
           }
         }
       ]
@@ -41,6 +57,7 @@
       "eas": {
         "projectId": "ec4031f0-6cea-466a-9374-5aae1cbcf230"
       }
-    }
+    },
+    "scheme": "shellywishlist"
   }
 }

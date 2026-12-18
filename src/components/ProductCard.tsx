@@ -40,7 +40,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         ? calculateDiscount(product.originalPrice, product.currentPrice)
         : 0;
 
-    const isAtLowest = product.currentPrice <= product.lowestPrice * 1.02;
+    const isAtLowest = product.priceHistory.length > 1 && product.currentPrice <= product.lowestPrice;
 
     const handlePressIn = () => {
         Animated.spring(scaleAnim, {

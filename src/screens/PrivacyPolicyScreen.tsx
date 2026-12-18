@@ -37,13 +37,13 @@ export const PrivacyPolicyScreen = () => {
                     </Section>
 
                     <Section title="2. Information We Collect">
-                        We collect information that you strictly provide to us:
+                        We use the following information to run your wishlist.
                         {'\n\n'}
                         • Personal Information: Name, email address, and password when you register.
                         {'\n'}
                         • Usage Data: Products you track, price alerts you set, and interaction with the app.
                         {'\n'}
-                        • Device Information: We may collect device details to optimize your experience.
+                        • Device Information: We assign a random guest ID on this device. If you enable notifications, we may store a delivery token, platform and alert preferences.
                     </Section>
 
                     <Section title="3. How We Use Your Information">
@@ -65,9 +65,9 @@ export const PrivacyPolicyScreen = () => {
                     <Section title="5. Third-Party Services">
                         We may use third-party services for:
                         {'\n\n'}
-                        • Authentication (e.g., Google Sign-In, if applicable).
+                        • Expo, Google and Apple deliver notifications, which can include a product name and price.
                         {'\n'}
-                        • Cloud hosting and database management.
+                        • Our hosting and database providers process your wishlist. We request product pages from retailers to preview items and check prices.
                         {'\n'}
                         These third parties have their own privacy policies addressing how they use such information.
                     </Section>

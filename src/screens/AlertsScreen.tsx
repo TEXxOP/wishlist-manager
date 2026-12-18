@@ -1,17 +1,19 @@
-import React, { useEffect } from 'react';
+import React, { useCallback } from 'react';
 import {
     View,
     Text,
     StyleSheet,
     ScrollView,
+    RefreshControl,
     TouchableOpacity,
     StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { syncAlerts } from '../services/notifications';
 import { useAlertsStore, useUnreadCount, useFilteredAlerts } from '../store/alertsStore';
 import { AlertCard } from '../components/AlertCard';
 import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
@@ -33,13 +35,13 @@ const filterOptions: { key: FilterType; label: string }[] = [
 
 export const AlertsScreen: React.FC = () => {
     const navigation = useNavigation<NavigationProp>();
-    const { filter, setFilter, markAsRead, markAllAsRead, deleteAlert, fetchAlerts } = useAlertsStore();
+    const { filter, isLoading, error, setFilter, markAsRead, markAllAsRead, deleteAlert, fetchAlerts } = useAlertsStore();
     const unreadCount = useUnreadCount();
     const alerts = useFilteredAlerts();
 
-    useEffect(() => {
-        fetchAlerts();
-    }, []);
+    useFocusEffect(useCallback(() => {
+        void syncAlerts();
+    }, []));
 
     const handleAlertPress = (alert: Alert) => {
         markAsRead(alert.id);
@@ -123,11 +125,13 @@ export const AlertsScreen: React.FC = () => {
 
                 {/* Alerts list */}
                 <ScrollView
+                    refreshControl={<RefreshControl refreshing={isLoading} onRefresh={syncAlerts} tintColor={colors.primary} />}
                     style={styles.scrollView}
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
                 >
-                    {alerts.length === 0 ? (
+                    {error && <Text style={styles.emptyText} onPress={fetchAlerts}>{error} Tap to retry.</Text>}
+                    {alerts.length === 0 && !error && !isLoading ? (
                         <View style={styles.emptyState}>
                             <View style={styles.emptyIcon}>
                                 <Ionicons name="notifications-off-outline" size={36} color={colors.textMuted} />

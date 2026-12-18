@@ -11,12 +11,13 @@ import {
     Alert,
     Image,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { syncAlerts } from '../services/notifications';
 import { useProductsStore } from '../store/productsStore';
 import { ProductCard } from '../components/ProductCard';
 import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
@@ -25,6 +26,7 @@ import { SearchInput } from '../components/ui/Input';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius, shadows } from '../theme/spacing';
 import { fonts, fontSizes } from '../theme/typography';
+import { shareStore, shareStoreNames } from '../utils/productLink';
 import { formatPrice } from '../utils/formatters';
 import { Product, RootStackParamList } from '../types';
 
@@ -42,11 +44,19 @@ const filterChips: { key: FilterOption; label: string }[] = [
 ];
 
 export const HomeScreen: React.FC = () => {
+    const { bottom } = useSafeAreaInsets();
     const navigation = useNavigation<NavigationProp>();
-    const { products, isOfflineMode, error, fetchProducts, removeProduct, clearError } = useProductsStore();
+    const { owner, drafts, removeDraft, products, isLoading, isOfflineMode, error, fetchProducts, removeProduct, clearError } = useProductsStore();
 
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState<FilterOption>('all');
+    const pending = drafts.filter(d => d.owner === owner &&
+        (activeFilter === 'all' || activeFilter === shareStore(d.url)) &&
+        (d.title || d.url).toLowerCase().includes(searchQuery.toLowerCase()))
+        .map(d => {
+            const key = shareStore(d.url);
+            return { ...d, storeName: key && shareStoreNames[key] };
+        });
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [refreshing, setRefreshing] = useState(false);
 
@@ -54,8 +64,6 @@ export const HomeScreen: React.FC = () => {
     const translateAnim = useRef(new Animated.Value(14)).current;
 
     useEffect(() => {
-        fetchProducts();
-
         Animated.parallel([
             Animated.timing(fadeAnim, {
                 toValue: 1,
@@ -74,7 +82,7 @@ export const HomeScreen: React.FC = () => {
         return products.filter((p) => {
             const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
             if (!matchesSearch) return false;
-            if (activeFilter === 'lowest') return p.currentPrice <= p.lowestPrice * 1.02;
+            if (activeFilter === 'lowest') return p.priceHistory.length > 1 && p.currentPrice <= p.lowestPrice;
             if (
                 activeFilter === 'amazon' ||
                 activeFilter === 'flipkart' ||
@@ -90,7 +98,7 @@ export const HomeScreen: React.FC = () => {
 
     const onRefresh = useCallback(async () => {
         setRefreshing(true);
-        await fetchProducts();
+        await Promise.all([fetchProducts(), syncAlerts()]);
         setRefreshing(false);
     }, [fetchProducts]);
 
@@ -115,7 +123,7 @@ export const HomeScreen: React.FC = () => {
                     style: 'destructive',
                     onPress: () => {
                         const productId = (product as any)._id || product.id;
-                        removeProduct(productId);
+                        removeProduct(productId).catch(err => Alert.alert('Could not remove item', err.message));
                     },
                 },
             ]
@@ -138,7 +146,7 @@ export const HomeScreen: React.FC = () => {
         return acc;
     }, 0);
 
-    const lowestCount = products.filter((p) => p.currentPrice <= p.lowestPrice * 1.02).length;
+    const lowestCount = products.filter((p) => p.priceHistory.length > 1 && p.currentPrice <= p.lowestPrice).length;
     const targetsCount = products.filter((p) => !!p.targetPrice).length;
 
     return (
@@ -217,7 +225,7 @@ export const HomeScreen: React.FC = () => {
                                 </View>
                                 <View style={styles.bentoHorizontalDivider} />
                                 <View style={styles.bentoMiniCell}>
-                                    <Text style={styles.bentoMiniLabel}>ALERTS ON</Text>
+                                    <Text style={styles.bentoMiniLabel}>TARGETS</Text>
                                     <Text style={[styles.bentoMiniValue, { color: colors.primary }]}>
                                         {targetsCount}
                                     </Text>
@@ -278,17 +286,33 @@ export const HomeScreen: React.FC = () => {
                     <View style={styles.sectionMetaGroup}>
                         {isOfflineMode && (
                             <TouchableOpacity
-                                onPress={handleProfilePress}
+                                onPress={onRefresh}
                                 style={styles.offlinePill}
                                 activeOpacity={0.8}
                             >
                                 <View style={styles.offlineDot} />
-                                <Text style={styles.offlineText}>LOCAL DEMO</Text>
+                                <Text style={styles.offlineText}>OFFLINE</Text>
                             </TouchableOpacity>
                         )}
-                        <Text style={styles.countMeta}>{filteredProducts.length} ITEMS</Text>
+                        <Text style={styles.countMeta}>{filteredProducts.length + pending.length} ITEMS</Text>
                     </View>
                 </View>
+
+                {pending.map(({ url, title, storeName }) => (
+                    <View key={url} style={styles.draft}>
+                        <TouchableOpacity style={{ flex: 1 }} onPress={() => navigation.navigate('AddProduct', { sharedUrl: url, sharedTitle: title })}>
+                            <Text style={styles.retryText}>{storeName ? storeName.toUpperCase() + ' · SAVED WITHOUT ALERTS' : 'SAVED LINK · TAP TO START TRACKING'}</Text>
+                            <Text numberOfLines={1} style={styles.draftLink}>{title || (storeName ? storeName + ' item' : url)}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity accessibilityLabel="Remove saved link" hitSlop={10}
+                            onPress={() => Alert.alert('Remove saved item?', title || url, [
+                                { text: 'Cancel', style: 'cancel' },
+                                { text: 'Remove', style: 'destructive', onPress: () => removeDraft(url) },
+                            ])}>
+                            <Ionicons name="close" size={18} color={colors.textMuted} />
+                        </TouchableOpacity>
+                    </View>
+                ))}
 
                 {/* Error display */}
                 {error && (
@@ -301,17 +325,17 @@ export const HomeScreen: React.FC = () => {
                     </View>
                 )}
 
-                {filteredProducts.length === 0 && !error ? (
+                {filteredProducts.length === 0 && !error && !pending.length ? (
                     <View style={styles.emptyState}>
                         <View style={styles.emptyIconCircle}>
                             <Ionicons name="pricetag-outline" size={34} color={colors.primary} />
                         </View>
                         <Text style={styles.emptyTitle}>
-                            {products.length === 0 ? 'Your ledger is empty' : 'No matching products'}
+                            {isLoading && !products.length ? 'Loading wishlist…' : products.length === 0 ? 'Your wishlist is empty' : 'No matching products'}
                         </Text>
                         <Text style={styles.emptyText}>
                             {products.length === 0
-                                ? 'Paste any Amazon, Flipkart, Myntra, Nykaa, or Savana link to start watching price drops.'
+                                ? 'Share a product from your shopping app to Shelly’s Wishlist Manager, or paste its link here.'
                                 : 'Try clearing your search or switching the store filter.'}
                         </Text>
                         {products.length === 0 && (
@@ -352,7 +376,7 @@ export const HomeScreen: React.FC = () => {
             {/* Floating Action Pill */}
             <TouchableOpacity
                 onPress={handleAddProduct}
-                style={styles.fab}
+                style={[styles.fab, { bottom: spacing[24] + bottom }]}
                 activeOpacity={0.9}
             >
                 <LinearGradient
@@ -650,7 +674,6 @@ const styles = StyleSheet.create({
     fab: {
         position: 'absolute',
         right: spacing[4],
-        bottom: spacing[24],
         ...shadows.glow,
     },
     fabGradient: {
@@ -665,6 +688,21 @@ const styles = StyleSheet.create({
         fontFamily: fonts.bold,
         fontSize: fontSizes.md,
         color: colors.textInverse,
+    },
+    draft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.surface,
+        borderRadius: borderRadius.lg,
+        padding: spacing[4],
+        marginBottom: spacing[3],
+        gap: spacing[3],
+    },
+    draftLink: {
+        fontFamily: fonts.regular,
+        fontSize: fontSizes.sm,
+        color: colors.textSecondary,
+        marginTop: spacing[1],
     },
     errorContainer: {
         flexDirection: 'row',

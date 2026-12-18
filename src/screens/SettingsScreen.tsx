@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect } from 'react';
 import {
     View,
     Text,
@@ -17,19 +17,10 @@ import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import { useSettingsStore } from '../store/settingsStore';
 import { useAuthStore } from '../store/authStore';
-import { useProductsStore } from '../store/productsStore';
-import { useAlertsStore } from '../store/alertsStore';
-import {
-    initApiBaseUrl,
-    getApiBaseUrl,
-    setApiBaseUrl,
-    resetApiBaseUrl,
-    checkBackendHealth,
-} from '../services/api';
+import { useDeliveryStatus, configureNotifications, unregisterDevice } from '../services/notifications';
+import Constants from 'expo-constants';
 import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { Card } from '../components/ui/Card';
-import { Input } from '../components/ui/Input';
-import { Button } from '../components/ui/Button';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
 import { fonts, fontSizes } from '../theme/typography';
@@ -96,16 +87,18 @@ export const SettingsScreen: React.FC = () => {
     const navigation = useNavigation();
     const { settings, updateNotificationSetting } = useSettingsStore();
     const { user, logout } = useAuthStore();
-    const { isOfflineMode, fetchProducts } = useProductsStore();
-    const { fetchAlerts } = useAlertsStore();
+    const { status } = useDeliveryStatus();
+    const deliveryLabel = {
+        checking: 'Checking notification access…',
+        blocked: 'Notifications are blocked. Tap to open system settings.',
+        local: 'Local alerts when prices sync. Tap to retry push setup.',
+        push: 'Push notifications registered on this device.',
+        off: 'Turn on an alert below to receive notifications.',
+        unavailable: 'Device alerts unavailable. Tap to try again.',
+    }[status];
     const fadeAnim = useRef(new Animated.Value(0)).current;
 
-    const [serverUrl, setServerUrl] = useState(getApiBaseUrl());
-    const [isTestingServer, setIsTestingServer] = useState(false);
-    const [serverStatus, setServerStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-
     useEffect(() => {
-        initApiBaseUrl().then((url) => setServerUrl(url));
         Animated.timing(fadeAnim, {
             toValue: 1,
             duration: 400,
@@ -113,48 +106,14 @@ export const SettingsScreen: React.FC = () => {
         }).start();
     }, []);
 
-    const handleSaveAndTestServer = async () => {
-        setIsTestingServer(true);
-        setServerStatus(null);
-        try {
-            const savedUrl = await setApiBaseUrl(serverUrl);
-            setServerUrl(savedUrl);
-            const healthy = await checkBackendHealth(savedUrl);
-            if (healthy) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                setServerStatus({ type: 'success', message: 'Connected to backend server' });
-                await Promise.all([fetchProducts(), fetchAlerts()]);
-            } else {
-                setServerStatus({ type: 'error', message: 'Server responded, but /health check failed' });
-            }
-        } catch {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            setServerStatus({
-                type: 'error',
-                message: 'Could not reach server — staying in Local Demo Mode',
-            });
-        } finally {
-            setIsTestingServer(false);
-        }
-    };
-
-    const handleResetServer = async () => {
-        const defaultUrl = await resetApiBaseUrl();
-        setServerUrl(defaultUrl);
-        setServerStatus(null);
-    };
-
-    const handleRateApp = () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    };
-
     const handleFeedback = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         Linking.openURL('mailto:support@pricetracker.app?subject=Shelly%27s%20Wishlist%20Manager%20Feedback');
     };
 
-    const handleAuthAction = () => {
+    const handleAuthAction = async () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        await unregisterDevice().catch(() => {});
         logout();
     };
 
@@ -225,76 +184,26 @@ export const SettingsScreen: React.FC = () => {
                     </View>
                 </Animated.View>
 
-                {/* Server Connection */}
-                <Animated.View style={{ opacity: fadeAnim }}>
-                    <View style={styles.sectionHeaderRow}>
-                        <Text style={styles.sectionTitle}>BACKEND CONNECTION</Text>
-                        <View
-                            style={[
-                                styles.statusBadge,
-                                isOfflineMode ? styles.statusOffline : styles.statusOnline,
-                            ]}
-                        >
-                            <Text
-                                style={[
-                                    styles.statusBadgeText,
-                                    { color: isOfflineMode ? colors.secondary : colors.success },
-                                ]}
-                            >
-                                {isOfflineMode ? 'LOCAL DEMO' : 'CONNECTED'}
-                            </Text>
-                        </View>
-                    </View>
-                    <Card style={styles.serverCard} variant="editorial">
-                        <Input
-                            label="API Base URL"
-                            placeholder="https://pricetracker-api-ixjy.onrender.com"
-                            value={serverUrl}
-                            onChangeText={(text) => {
-                                setServerUrl(text);
-                                setServerStatus(null);
-                            }}
-                            autoCapitalize="none"
-                            autoCorrect={false}
-                            containerStyle={styles.serverInput}
-                        />
-                        {serverStatus && (
-                            <Text
-                                style={[
-                                    styles.serverStatusText,
-                                    { color: serverStatus.type === 'success' ? colors.success : colors.secondary },
-                                ]}
-                            >
-                                {serverStatus.message}
-                            </Text>
-                        )}
-                        <View style={styles.serverActions}>
-                            <Button
-                                title={isTestingServer ? 'Connecting...' : 'Test & Connect'}
-                                size="sm"
-                                loading={isTestingServer}
-                                onPress={handleSaveAndTestServer}
-                                style={styles.serverSaveBtn}
-                            />
-                            <Button
-                                title="Reset"
-                                size="sm"
-                                variant="outline"
-                                onPress={handleResetServer}
-                            />
-                        </View>
-                    </Card>
-                </Animated.View>
-
                 {/* Notifications */}
                 <Animated.View style={{ opacity: fadeAnim }}>
                     <Text style={styles.sectionTitle}>NOTIFICATIONS</Text>
                     <Card style={styles.settingsCard} variant="editorial">
                         <SettingRow
+                            icon={status === 'blocked' ? 'notifications-off' : 'notifications'}
+                            title="Device notifications"
+                            subtitle={deliveryLabel}
+                            onPress={() => {
+                                if (status === 'blocked') void Linking.openSettings();
+                                else void configureNotifications(true);
+                            }}
+                            showArrow
+                        />
+                        <View style={styles.divider} />
+                        <SettingRow
                             icon="trending-down"
                             iconColor={colors.success}
                             title="Price Drop Alerts"
-                            subtitle="Notify whenever tracked prices drop"
+                            subtitle="All drops for items without a target"
                             value={settings.notifications.priceDrop}
                             onValueChange={(value) => updateNotificationSetting('priceDrop', value)}
                         />
@@ -312,7 +221,7 @@ export const SettingsScreen: React.FC = () => {
                             icon="flash"
                             iconColor={colors.warning}
                             title="Deal Alerts"
-                            subtitle="Flash sales and major price events"
+                            subtitle="Include drops of 20% or more even if other drops are off"
                             value={settings.notifications.dealAlerts}
                             onValueChange={(value) => updateNotificationSetting('dealAlerts', value)}
                         />
@@ -321,7 +230,7 @@ export const SettingsScreen: React.FC = () => {
                             icon="mail"
                             iconColor={colors.secondary}
                             title="Daily Digest"
-                            subtitle="Summary of daily price movements"
+                            subtitle="Today’s alert count on the first sync after 6 pm"
                             value={settings.notifications.dailyDigest}
                             onValueChange={(value) => updateNotificationSetting('dailyDigest', value)}
                         />
@@ -332,57 +241,20 @@ export const SettingsScreen: React.FC = () => {
                 <Animated.View style={{ opacity: fadeAnim }}>
                     <Text style={styles.sectionTitle}>SUPPORTED RETAILERS</Text>
                     <Card style={styles.settingsCard} variant="editorial">
-                        <SettingRow
-                            icon="logo-amazon"
-                            iconColor={colors.amazon}
-                            title="Amazon India"
-                            subtitle="amazon.in"
-                            showArrow
-                        />
-                        <View style={styles.divider} />
-                        <View style={styles.settingRow}>
-                            <View style={[styles.settingIcon, { backgroundColor: `${colors.flipkart}16`, borderColor: `${colors.flipkart}30` }]}>
-                                <Text style={[styles.storeInitial, { color: colors.flipkart }]}>F</Text>
-                            </View>
-                            <View style={styles.settingContent}>
-                                <Text style={styles.settingTitle}>Flipkart</Text>
-                                <Text style={styles.settingSubtitle}>flipkart.com</Text>
-                            </View>
-                            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                        </View>
-                        <View style={styles.divider} />
-                        <View style={styles.settingRow}>
-                            <View style={[styles.settingIcon, { backgroundColor: `${colors.myntra}16`, borderColor: `${colors.myntra}30` }]}>
-                                <Text style={[styles.storeInitial, { color: colors.myntra }]}>M</Text>
-                            </View>
-                            <View style={styles.settingContent}>
-                                <Text style={styles.settingTitle}>Myntra</Text>
-                                <Text style={styles.settingSubtitle}>myntra.com</Text>
-                            </View>
-                            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                        </View>
-                        <View style={styles.divider} />
-                        <View style={styles.settingRow}>
-                            <View style={[styles.settingIcon, { backgroundColor: `${colors.nykaa}16`, borderColor: `${colors.nykaa}30` }]}>
-                                <Text style={[styles.storeInitial, { color: colors.nykaa }]}>N</Text>
-                            </View>
-                            <View style={styles.settingContent}>
-                                <Text style={styles.settingTitle}>Nykaa &amp; Nykaa Fashion</Text>
-                                <Text style={styles.settingSubtitle}>nykaa.com · nykaafashion.com</Text>
-                            </View>
-                            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                        </View>
-                        <View style={styles.divider} />
-                        <View style={styles.settingRow}>
-                            <View style={[styles.settingIcon, { backgroundColor: `${colors.savana}16`, borderColor: `${colors.savana}30` }]}>
-                                <Text style={[styles.storeInitial, { color: colors.savana }]}>S</Text>
-                            </View>
-                            <View style={styles.settingContent}>
-                                <Text style={styles.settingTitle}>Savana</Text>
-                                <Text style={styles.settingSubtitle}>savana.com</Text>
-                            </View>
-                            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                        </View>
+                        {([
+                            ['Amazon India', 'amazon.in', colors.amazon],
+                            ['Flipkart', 'flipkart.com', colors.flipkart],
+                            ['Myntra', 'myntra.com', colors.myntra],
+                            ['Nykaa', 'nykaa.com', colors.nykaa],
+                            ['Nykaa Fashion', 'nykaafashion.com', colors.nykaa],
+                            ['Savana', 'savana.com', colors.savana],
+                        ] as const).map(([name, domain, color], index) => (
+                            <React.Fragment key={domain}>
+                                {index > 0 && <View style={styles.divider} />}
+                                <SettingRow icon="storefront-outline" iconColor={color} title={name}
+                                    subtitle={domain} showArrow onPress={() => Linking.openURL('https://www.' + domain)} />
+                            </React.Fragment>
+                        ))}
                     </Card>
                 </Animated.View>
 
@@ -390,15 +262,6 @@ export const SettingsScreen: React.FC = () => {
                 <Animated.View style={{ opacity: fadeAnim }}>
                     <Text style={styles.sectionTitle}>ABOUT</Text>
                     <Card style={styles.settingsCard} variant="editorial">
-                        <SettingRow
-                            icon="star-outline"
-                            iconColor={colors.warning}
-                            title="Rate Shelly's Wishlist Manager"
-                            subtitle="Share your feedback on the store"
-                            onPress={handleRateApp}
-                            showArrow
-                        />
-                        <View style={styles.divider} />
                         <SettingRow
                             icon="chatbubble-outline"
                             iconColor={colors.secondary}
@@ -420,7 +283,7 @@ export const SettingsScreen: React.FC = () => {
                             icon="information-circle-outline"
                             iconColor={colors.textSecondary}
                             title="Version"
-                            subtitle="1.0.0"
+                            subtitle={Constants.expoConfig?.version}
                         />
                     </Card>
                 </Animated.View>
@@ -549,53 +412,12 @@ const styles = StyleSheet.create({
         fontSize: fontSizes.xs,
         color: colors.textSecondary,
     },
-    sectionHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: spacing[2],
-    },
     sectionTitle: {
         fontFamily: fonts.mono,
         fontSize: 10,
         color: colors.textMuted,
         letterSpacing: 1.2,
         marginBottom: spacing[2],
-    },
-    statusBadge: {
-        paddingHorizontal: spacing[2],
-        paddingVertical: 2,
-        borderRadius: borderRadius.full,
-        marginBottom: spacing[2],
-    },
-    statusOffline: {
-        backgroundColor: colors.secondaryMuted,
-    },
-    statusOnline: {
-        backgroundColor: colors.successMuted,
-    },
-    statusBadgeText: {
-        fontFamily: fonts.mono,
-        fontSize: 9,
-        letterSpacing: 0.7,
-    },
-    serverCard: {
-        padding: spacing[4],
-        gap: spacing[3],
-    },
-    serverInput: {
-        marginBottom: 0,
-    },
-    serverStatusText: {
-        fontFamily: fonts.regular,
-        fontSize: fontSizes.xs,
-    },
-    serverActions: {
-        flexDirection: 'row',
-        gap: spacing[2],
-    },
-    serverSaveBtn: {
-        flex: 1,
     },
     settingsCard: {
         padding: 0,
