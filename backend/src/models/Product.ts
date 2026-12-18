@@ -19,6 +19,7 @@ export interface IProduct extends Document {
     targetPrice?: number;
     category?: string;
     addedAt: Date;
+    retryAfter?: Date;
     lastChecked: Date;
 }
 
@@ -45,7 +46,8 @@ const ProductSchema = new Schema<IProduct>({
     targetPrice: { type: Number },
     category: { type: String },
     addedAt: { type: Date, default: Date.now },
-    lastChecked: { type: Date, default: Date.now },
+    retryAfter: Date,
+    lastChecked: { type: Date, default: Date.now, index: true },
 });
 
 // Create indexes for efficient queries

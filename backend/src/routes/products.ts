@@ -1,6 +1,8 @@
 import { Router, Request, Response } from 'express';
-import { Product, IProduct, Alert } from '../models';
-import { scrapeProduct, detectStore } from '../services';
+import { refreshPrice } from '../services/tracking';
+import { Product, Alert } from '../models';
+import { scrapeProduct, RetailerError } from '../services/scraper';
+import { extractProductUrl } from '../services/retailers';
 
 const router = Router();
 
@@ -10,7 +12,7 @@ const router = Router();
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const userId = req.headers['x-user-id'] as string || 'default-user';
+        const userId = res.locals.userId;
 
         const products = await Product.find({ userId })
             .sort({ addedAt: -1 })
@@ -36,7 +38,7 @@ router.get('/', async (req: Request, res: Response) => {
  */
 router.get('/:id', async (req: Request, res: Response) => {
     try {
-        const product = await Product.findById(req.params.id).lean();
+        const product = await Product.findOne({ _id: req.params.id, userId: res.locals.userId }).lean();
 
         if (!product) {
             return res.status(404).json({
@@ -64,33 +66,17 @@ router.get('/:id', async (req: Request, res: Response) => {
  */
 router.post('/preview', async (req: Request, res: Response) => {
     try {
-        const { url } = req.body;
+        const url = extractProductUrl(req.body.url);
 
         if (!url) {
             return res.status(400).json({
                 success: false,
-                error: 'Product URL is required',
-            });
-        }
-
-        // Check if store is supported
-        const store = detectStore(url);
-        if (!store) {
-            return res.status(400).json({
-                success: false,
-                error: 'Unsupported store. We support Amazon, Flipkart, Myntra, Nykaa, and Savana.',
+                error: 'Share a product link from Amazon, Flipkart, Myntra, Nykaa or Savana.',
             });
         }
 
         // Scrape product details (without saving)
         const scraped = await scrapeProduct(url);
-
-        if (!scraped.currentPrice || scraped.currentPrice <= 0) {
-            return res.status(400).json({
-                success: false,
-                error: 'Could not extract price from URL. Please check the URL and try again.',
-            });
-        }
 
         res.json({
             success: true,
@@ -100,14 +86,17 @@ router.post('/preview', async (req: Request, res: Response) => {
                 currentPrice: scraped.currentPrice,
                 originalPrice: scraped.originalPrice,
                 store: scraped.store,
-                url,
+                // APK 1.0.1 checks this field against the input before allowing a save.
+                url: /^https?:\/\/\S+$/i.test(req.body.url) ? req.body.url : scraped.canonicalUrl,
+                canonicalUrl: scraped.canonicalUrl,
             },
         });
     } catch (error: any) {
+        if (error instanceof RetailerError) return res.status(422).json({ success: false, error: error.message });
         console.error('Error previewing product:', error);
         res.status(500).json({
             success: false,
-            error: error.message || 'Failed to fetch product details',
+            error: 'Failed to fetch product details',
         });
     }
 });
@@ -118,33 +107,29 @@ router.post('/preview', async (req: Request, res: Response) => {
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const { url, targetPrice } = req.body;
-        const userId = req.headers['x-user-id'] as string || 'default-user';
+        const url = extractProductUrl(req.body.url);
+        const { targetPrice } = req.body;
+        const userId = res.locals.userId;
 
         if (!url) {
             return res.status(400).json({
                 success: false,
-                error: 'Product URL is required',
+                error: 'Share a product link from Amazon, Flipkart, Myntra, Nykaa or Savana.',
             });
         }
 
-        // Check if store is supported
-        const store = detectStore(url);
-        if (!store) {
-            return res.status(400).json({
-                success: false,
-                error: 'Unsupported store. We support Amazon, Flipkart, Myntra, Nykaa, and Savana.',
-            });
+        if (targetPrice != null && (!Number.isFinite(targetPrice) || targetPrice <= 0)) {
+            return res.status(400).json({ success: false, error: 'Invalid target price.' });
+        }
+        if (await Product.exists({ userId, url })) {
+            return res.status(409).json({ success: false, error: 'Already in your wishlist.' });
         }
 
         // Scrape product details
         const scraped = await scrapeProduct(url);
 
-        if (!scraped.currentPrice || scraped.currentPrice <= 0) {
-            return res.status(400).json({
-                success: false,
-                error: 'Could not extract price from URL. Please check the URL and try again.',
-            });
+        if (scraped.canonicalUrl !== url && await Product.exists({ userId, url: scraped.canonicalUrl })) {
+            return res.status(409).json({ success: false, error: 'Already in your wishlist.' });
         }
 
         // Create product
@@ -154,7 +139,7 @@ router.post('/', async (req: Request, res: Response) => {
             name: scraped.name,
             imageUrl: scraped.imageUrl,
             store: scraped.store,
-            url,
+            url: scraped.canonicalUrl,
             currentPrice: scraped.currentPrice,
             originalPrice: scraped.originalPrice,
             lowestPrice: scraped.currentPrice,
@@ -173,10 +158,11 @@ router.post('/', async (req: Request, res: Response) => {
             message: 'Product added to wishlist',
         });
     } catch (error: any) {
+        if (error instanceof RetailerError) return res.status(422).json({ success: false, error: error.message });
         console.error('Error adding product:', error);
         res.status(500).json({
             success: false,
-            error: error.message || 'Failed to add product',
+            error: 'Failed to add product',
         });
     }
 });
@@ -188,11 +174,14 @@ router.post('/', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
     try {
         const { targetPrice } = req.body;
-        const userId = req.headers['x-user-id'] as string || 'default-user';
+        const userId = res.locals.userId;
 
+        if (targetPrice != null && (!Number.isFinite(targetPrice) || targetPrice <= 0)) {
+            return res.status(400).json({ success: false, error: 'Invalid target price.' });
+        }
         const product = await Product.findOneAndUpdate(
             { _id: req.params.id, userId },
-            { targetPrice },
+            targetPrice == null ? { $unset: { targetPrice: 1 } } : { $set: { targetPrice } },
             { new: true }
         );
 
@@ -223,7 +212,7 @@ router.put('/:id', async (req: Request, res: Response) => {
  */
 router.delete('/:id', async (req: Request, res: Response) => {
     try {
-        const userId = req.headers['x-user-id'] as string || 'default-user';
+        const userId = res.locals.userId;
 
         const product = await Product.findOneAndDelete({
             _id: req.params.id,
@@ -237,6 +226,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
             });
         }
 
+        await Alert.deleteMany({ userId, productId: product._id });
         res.json({
             success: true,
             message: 'Product removed from wishlist',
@@ -256,7 +246,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
  */
 router.post('/:id/refresh', async (req: Request, res: Response) => {
     try {
-        const product = await Product.findById(req.params.id);
+        const product = await Product.findOne({ _id: req.params.id, userId: res.locals.userId });
 
         if (!product) {
             return res.status(404).json({
@@ -265,72 +255,14 @@ router.post('/:id/refresh', async (req: Request, res: Response) => {
             });
         }
 
-        // Re-scrape the product
-        const scraped = await scrapeProduct(product.url);
-        const today = new Date().toISOString().split('T')[0];
-        const oldPrice = product.currentPrice;
-
-        // Update product
-        product.currentPrice = scraped.currentPrice;
-        product.lastChecked = new Date();
-
-        // Update price history (avoid duplicates for same day)
-        const lastEntry = product.priceHistory[product.priceHistory.length - 1];
-        if (lastEntry?.date !== today) {
-            product.priceHistory.push({ date: today, price: scraped.currentPrice });
-        } else {
-            lastEntry.price = scraped.currentPrice;
-        }
-
-        // Update lowest/highest
-        if (scraped.currentPrice < product.lowestPrice) {
-            product.lowestPrice = scraped.currentPrice;
-        }
-        if (scraped.currentPrice > product.highestPrice) {
-            product.highestPrice = scraped.currentPrice;
-        }
-
-        await product.save();
-
-        // Create alert if price dropped
-        const priceDropped = scraped.currentPrice < oldPrice;
-        const targetReached = product.targetPrice && scraped.currentPrice <= product.targetPrice;
-
-        if (priceDropped || targetReached) {
-            const priceDiff = oldPrice - scraped.currentPrice;
-            const percentDrop = Math.round((priceDiff / oldPrice) * 100);
-
-            const alertType = targetReached ? 'target_reached' : 'price_drop';
-            const alertTitle = targetReached ? '🎯 Target Price Reached!' : '🎉 Price Dropped!';
-            const alertMessage = targetReached
-                ? `${product.name.substring(0, 40)}... is now ₹${scraped.currentPrice.toLocaleString('en-IN')} - below your target!`
-                : `${product.name.substring(0, 40)}... dropped by ₹${priceDiff.toLocaleString('en-IN')} (${percentDrop}% off)`;
-
-            await Alert.create({
-                userId: product.userId,
-                productId: product._id,
-                type: alertType,
-                title: alertTitle,
-                message: alertMessage,
-                previousPrice: oldPrice,
-                newPrice: scraped.currentPrice,
-            });
-
-            console.log(`Alert created for ${product.name}: ${alertType}`);
-        }
-
-        res.json({
-            success: true,
-            data: product,
-            priceChanged: oldPrice !== scraped.currentPrice,
-            oldPrice,
-            newPrice: scraped.currentPrice,
-        });
+        const { product: updated, priceChanged, oldPrice } = await refreshPrice(product);
+        res.json({ success: true, data: updated, priceChanged, oldPrice, newPrice: updated.currentPrice });
     } catch (error: any) {
+        if (error instanceof RetailerError) return res.status(422).json({ success: false, error: error.message });
         console.error('Error refreshing product:', error);
         res.status(500).json({
             success: false,
-            error: error.message || 'Failed to refresh product',
+            error: 'Failed to refresh product',
         });
     }
 });

@@ -2,8 +2,9 @@ import { Router, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { User } from '../models';
 
+import { JWT_SECRET } from '../session';
+
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'wishlist-app-secret-key-2024';
 
 /**
  * POST /api/auth/register
@@ -14,7 +15,7 @@ router.post('/register', async (req: Request, res: Response) => {
         const { email, password, name } = req.body;
 
         // Validate input
-        if (!email || !password || !name) {
+        if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || typeof name !== 'string' || !name.trim()) {
             return res.status(400).json({
                 success: false,
                 error: 'Email, password, and name are required',
@@ -76,7 +77,7 @@ router.post('/login', async (req: Request, res: Response) => {
         const { email, password } = req.body;
 
         // Validate input
-        if (!email || !password) {
+        if (typeof email !== 'string' || typeof password !== 'string') {
             return res.status(400).json({
                 success: false,
                 error: 'Email and password are required',
@@ -162,7 +163,9 @@ router.get('/me', async (req: Request, res: Response) => {
             },
         });
     } catch (error: any) {
-        console.error('Auth check error:', error);
+        if (!(error instanceof jwt.JsonWebTokenError)) {
+            return res.status(503).json({ success: false, error: 'Account temporarily unavailable.' });
+        }
         res.status(401).json({
             success: false,
             error: 'Invalid token',

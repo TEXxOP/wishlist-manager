@@ -9,7 +9,7 @@ const router = Router();
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const userId = req.headers['x-user-id'] as string || 'default-user';
+        const userId = res.locals.userId;
 
         const alerts = await Alert.find({ userId })
             .populate('productId', 'name imageUrl store currentPrice')
@@ -51,7 +51,7 @@ router.get('/', async (req: Request, res: Response) => {
  */
 router.put('/:id/read', async (req: Request, res: Response) => {
     try {
-        const userId = req.headers['x-user-id'] as string || 'default-user';
+        const userId = res.locals.userId;
 
         const alert = await Alert.findOneAndUpdate(
             { _id: req.params.id, userId },
@@ -85,7 +85,7 @@ router.put('/:id/read', async (req: Request, res: Response) => {
  */
 router.put('/read-all', async (req: Request, res: Response) => {
     try {
-        const userId = req.headers['x-user-id'] as string || 'default-user';
+        const userId = res.locals.userId;
 
         await Alert.updateMany(
             { userId, isRead: false },
@@ -111,7 +111,7 @@ router.put('/read-all', async (req: Request, res: Response) => {
  */
 router.delete('/:id', async (req: Request, res: Response) => {
     try {
-        const userId = req.headers['x-user-id'] as string || 'default-user';
+        const userId = res.locals.userId;
 
         const alert = await Alert.findOneAndDelete({
             _id: req.params.id,

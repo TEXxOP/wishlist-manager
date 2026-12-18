@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
+import { requireOwner } from './session';
+import { startPriceChecks } from './services/tracking';
 import { connectDB } from './config/database';
 import { productRoutes, notificationRoutes, alertRoutes, authRoutes } from './routes';
 
@@ -42,6 +44,7 @@ app.get('/health', (_req, res) => {
     const dbConnected = mongoose.connection.readyState === 1;
     res.status(dbConnected ? 200 : 503).json({
         status: dbConnected ? 'ok' : 'degraded',
+        revision: process.env.RENDER_GIT_COMMIT?.slice(0, 12) || 'local',
         db: dbConnected ? 'connected' : 'disconnected',
         timestamp: new Date().toISOString(),
         uptime: process.uptime(),
@@ -49,9 +52,9 @@ app.get('/health', (_req, res) => {
 });
 
 // API Routes
-app.use('/api/products', productRoutes);
-app.use('/api/notifications', notificationRoutes);
-app.use('/api/alerts', alertRoutes);
+app.use('/api/products', requireOwner, productRoutes);
+app.use('/api/notifications', requireOwner, notificationRoutes);
+app.use('/api/alerts', requireOwner, alertRoutes);
 app.use('/api/auth', authRoutes);
 
 // 404 handler
@@ -88,8 +91,10 @@ const startServer = async () => {
       `);
         });
 
+        const stopChecks = startPriceChecks();
         const shutdown = async (signal: string) => {
             console.log(`Received ${signal}, shutting down gracefully...`);
+            stopChecks();
             server.close(async () => {
                 await mongoose.connection.close();
                 process.exit(0);
